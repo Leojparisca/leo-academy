@@ -130,6 +130,26 @@ function writeStoredRhythmCalibration(value: StoredRhythmCalibration) {
   }
 }
 
+export function saveAutoRhythmCalibration(
+  offsetSeconds: number,
+  spreadSeconds: number,
+  taps: number,
+) {
+  if (readStoredRhythmCalibration()) return;
+  try {
+    const entry: StoredRhythmCalibration = {
+      offset: clamp(offsetSeconds, -0.6, 0.6),
+      spread: Math.max(0, spreadSeconds),
+      taps: Math.max(1, Math.round(taps)),
+      device: deviceSignature(),
+      updatedAt: Date.now(),
+    };
+    storage()?.setItem(STORAGE_KEY, JSON.stringify(entry));
+  } catch {
+    /* Private mode: silent no-op. */
+  }
+}
+
 export function clearStoredRhythmCalibration() {
   try {
     storage()?.removeItem(STORAGE_KEY);

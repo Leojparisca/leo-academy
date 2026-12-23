@@ -21,6 +21,7 @@ import {
   getLocalDb,
   hydrateFromServer,
   markBackupSynced,
+  markCurriculumSynced,
   markQueueEntry,
   pendingMutationCount,
   queueMutation,
@@ -28,6 +29,7 @@ import {
   readBackupStamp,
   readBackupStats,
   readPracticeQueue,
+  readUnsyncedCurriculum,
   readXpTotals,
   saveCurriculumResult,
   seedLocalDb,
@@ -53,6 +55,7 @@ import {
   fetchStudentProgressAction,
   fetchStudentsAction,
   logPracticeAction,
+  syncCurriculumResultAction,
   syncPracticeSessionsAction,
 } from "@/server/actions/students";
 import { syncLiveProgressAction } from "@/server/actions/live";
@@ -479,6 +482,26 @@ export function AcademyProvider({
       const remaining = await pendingMutationCount();
       setPendingSync(remaining);
       setSyncState("idle");
+
+      // Also replay any unsynced curriculum results for the active student.
+      if (activeStudent) {
+        const unsynced = await readUnsyncedCurriculum(activeStudent.id);
+        for (const item of unsynced) {
+          const res = await syncCurriculumResultAction({
+            clientId: item.clientId,
+            studentId: activeStudent.id,
+            nodeId: item.nodeId,
+            stars: item.stars,
+            accuracy: item.accuracy,
+            xp: item.xp,
+            createdAt: item.createdAt,
+          });
+          if (res.ok) {
+            await markCurriculumSynced(activeStudent.id, item.nodeId, item.clientId);
+          }
+        }
+        setPendingSync(await pendingMutationCount());
+      }
       if (rejected.size > 0) {
         notify(
           `${rejected.size} ${
@@ -641,11 +664,22 @@ export function AcademyProvider({
       if (!offlineRef.current) void flushQueue();
     };
     const handleOffline = () => setSyncState("offline");
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !offlineRef.current &&
+        navigator.onLine
+      ) {
+        void flushQueue();
+      }
+    };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [flushQueue]);
 
@@ -939,19 +973,36 @@ export function AcademyProvider({
       });
 
       const clientId = uid("evt");
+      const createdAt = new Date().toISOString();
       const db = getLocalDb();
       await db.skillScores.add({
         studentId: activeStudent.id,
         skill,
         score: Math.round(accuracy),
         source: "lesson",
-        createdAt: new Date().toISOString(),
+        createdAt,
         synced: 0,
         clientId,
       });
 
       await loadLocalSnapshot(activeStudent.id);
       sendLiveEvent(skill, accuracy, node.title, clientId);
+
+      if (!offlineMode && navigator.onLine) {
+        const res = await syncCurriculumResultAction({
+          clientId,
+          studentId: activeStudent.id,
+          nodeId,
+          stars: saved.stars,
+          accuracy: saved.accuracy,
+          xp,
+          createdAt,
+        });
+        if (res.ok) {
+          await markCurriculumSynced(activeStudent.id, nodeId, clientId);
+        }
+      }
+      setPendingSync(await pendingMutationCount());
 
       // Finishing a lesson offline is the exact moment §7 asks to say out loud
       // that nothing was lost. The wording is fixed; do not paraphrase it.

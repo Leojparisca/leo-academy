@@ -8,6 +8,7 @@ import {
   CALIBRATION_CLICKS,
   readStoredRhythmCalibration,
   rhythmCompensation,
+  saveAutoRhythmCalibration,
   useRhythmCalibration,
 } from "@/lib/use-rhythm-calibration";
 import { useAudioEngine } from "@/lib/use-audio-engine";
@@ -85,8 +86,10 @@ export function RhythmCallResponse({
 
   const phaseRef = useRef<Phase>("idle");
   const timers = useRef<number[]>([]);
+  const rafRef = useRef<number | null>(null);
   const feedbackTimer = useRef<number | null>(null);
   const expectedRef = useRef<ExpectedHit[]>([]);
+  const barDeltasRef = useRef<number[]>([]);
   const qualityRef = useRef(0);
   const accuraciesRef = useRef<number[]>([]);
   const missedBarsRef = useRef(0);
@@ -98,6 +101,10 @@ export function RhythmCallResponse({
   const clearTimers = useCallback(() => {
     timers.current.forEach((id) => window.clearTimeout(id));
     timers.current = [];
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
 
   const after = (ms: number, fn: () => void) => {
@@ -114,6 +121,26 @@ export function RhythmCallResponse({
 
   const finishBar = (index: number) => {
     if (completedRef.current) return;
+
+    // Silent auto-compensation: if the student tapped steadily with a
+    // consistent +50ms..+220ms delay, adjust the session offset for the next bar.
+    const deltas = barDeltasRef.current;
+    if (deltas.length >= 2) {
+      const mean = deltas.reduce((sum, d) => sum + d, 0) / deltas.length;
+      const variance =
+        deltas.reduce((sum, d) => sum + (d - mean) ** 2, 0) / deltas.length;
+      const stdDev = Math.sqrt(variance);
+      if (stdDev <= 0.065 && mean >= 0.05 && mean <= 0.22) {
+        const nextOffset = compensationRef.current.seconds + mean;
+        compensationRef.current = {
+          seconds: nextOffset,
+          source: "calibration",
+        };
+        if (!readStoredRhythmCalibration()) {
+          saveAutoRhythmCalibration(nextOffset, stdDev, deltas.length);
+        }
+      }
+    }
 
     // Practice mode: no grade, no retry loop. The bar simply moves on so the
     // student keeps the pulse without being judged by a device we could not
@@ -187,6 +214,7 @@ export function RhythmCallResponse({
 
   const runBar = (index: number) => {
     clearTimers();
+    barDeltasRef.current = [];
     setBar(index);
     setCountdown(null);
     setFeedback(null);
@@ -201,34 +229,18 @@ export function RhythmCallResponse({
     const listenStart = startAt + 4 * spb;
     const turnStart = listenStart + 4 * spb;
 
-    // Count-in: 1 · 2 · 3 · 4 with a visible central pulse.
+    // Schedule all audio on the Web Audio clock.
     for (let count = 0; count < 4; count += 1) {
       audioRef.current.playPercussion("click", {
         when: startAt + count * spb,
         accent: count === 0,
       });
-      after(at(count * spb), () => {
-        setCountdown(count + 1);
-        setBeat(count);
-        setPulse((value) => value + 1);
-      });
-    }
-
-    after(at(4 * spb) - 40, () => {
-      setPhase("listen");
-      phaseRef.current = "listen";
-      setCountdown(null);
-    });
-
-    // Phase A — the model bar plus a soft metronome.
-    for (let count = 0; count < 4; count += 1) {
-      after(at(4 * spb + count * spb), () => {
-        setBeat(count);
-        setPulse((value) => value + 1);
-      });
       audioRef.current.playPercussion("click", {
         when: listenStart + count * spb,
         accent: count === 0,
+      });
+      audioRef.current.playPercussion("click", {
+        when: turnStart + count * spb,
       });
     }
     barHits.forEach((hit) => {
@@ -238,31 +250,60 @@ export function RhythmCallResponse({
       );
     });
 
-    // Phase B — the student answers the same bar.
     expectedRef.current = barHits.map((hit) => ({
       time: turnStart + hit.at * spb,
       judged: false,
     }));
     qualityRef.current = 0;
 
-    after(at(8 * spb) - 30, () => {
-      setPhase("play");
-      phaseRef.current = "play";
-      // Final bar Mini-Concierto: warm backing chord so finishing feels musical
-      if (index === BARS - 1) {
-        audioRef.current.playChord([60, 64, 67, 72], 4 * spb, 0.52);
+    // Sync visual pulse lights directly to `audio.now() - startAt` via rAF.
+    let lastPhase: Phase = "countin";
+    let lastBeat = -1;
+    let playedBacking = false;
+    const tickVisuals = () => {
+      const elapsed = audioRef.current.now() - startAt;
+      if (elapsed >= 12 * spb) {
+        rafRef.current = null;
+        return;
       }
-    });
+      if (elapsed >= 0) {
+        const nextPhase: Phase =
+          elapsed < 4 * spb
+            ? "countin"
+            : elapsed < 8 * spb
+              ? "listen"
+              : "play";
+        const phaseOffset =
+          nextPhase === "countin"
+            ? 0
+            : nextPhase === "listen"
+              ? 4 * spb
+              : 8 * spb;
+        const nextBeat = Math.min(
+          3,
+          Math.max(0, Math.floor((elapsed - phaseOffset) / spb)),
+        );
 
-    for (let count = 0; count < 4; count += 1) {
-      after(at(8 * spb + count * spb), () => {
-        setBeat(count);
-        setPulse((value) => value + 1);
-      });
-      audioRef.current.playPercussion("click", {
-        when: turnStart + count * spb,
-      });
-    }
+        if (nextPhase !== lastPhase) {
+          lastPhase = nextPhase;
+          phaseRef.current = nextPhase;
+          setPhase(nextPhase);
+          if (nextPhase !== "countin") setCountdown(null);
+          if (nextPhase === "play" && index === BARS - 1 && !playedBacking) {
+            playedBacking = true;
+            audioRef.current.playChord([60, 64, 67, 72], 4 * spb, 0.52);
+          }
+        }
+        if (nextBeat !== lastBeat) {
+          lastBeat = nextBeat;
+          setBeat(nextBeat);
+          setPulse((value) => value + 1);
+          if (nextPhase === "countin") setCountdown(nextBeat + 1);
+        }
+      }
+      rafRef.current = requestAnimationFrame(tickVisuals);
+    };
+    rafRef.current = requestAnimationFrame(tickVisuals);
 
     after(at(12 * spb + 0.42), () => finishBarRef.current(index));
   };
@@ -300,6 +341,7 @@ export function RhythmCallResponse({
 
     if (!best) return;
     best.judged = true;
+    barDeltasRef.current.push(bestDelta);
     const window = bestDelta < 0 ? EARLY_WINDOW : LATE_WINDOW;
     qualityRef.current += 100 - Math.min(1, bestDistance / window) * 30;
 

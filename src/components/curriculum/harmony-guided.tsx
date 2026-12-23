@@ -321,7 +321,16 @@ export function HarmonyGuided({
       {act === 3 ? (
         <button
           type="button"
-          onClick={() => handleKeyPress(targetMidis[0])}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            handleKeyPress(targetMidis[0]);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              handleKeyPress(targetMidis[0]);
+            }
+          }}
           className="neu-button neu-button--primary flex h-24 w-full items-center justify-center gap-2.5 rounded-3xl text-[18px] font-bold shadow-[0_14px_30px_rgba(11,15,25,0.18)] active:scale-[0.98]"
         >
           <Music2 size={22} />
@@ -349,7 +358,16 @@ export function HarmonyGuided({
               <motion.button
                 key={midi}
                 type="button"
-                onClick={() => handleKeyPress(midi)}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  handleKeyPress(midi);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleKeyPress(midi);
+                  }
+                }}
                 animate={isWrong ? { x: [0, -4, 4, -2, 0] } : { x: 0 }}
                 transition={{ duration: 0.28 }}
                 className={cn(

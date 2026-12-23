@@ -1,9 +1,11 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { CURRICULUM_BY_ID } from "@/data/curriculum";
 import type { ActionResult, Student } from "@/lib/academy";
 import type { StudentProgressPackage } from "@/lib/progress-package";
+import { scoreRowId, xpRowId } from "@/lib/sync-keys";
 import { getStudentSessionId } from "@/server/auth/student-session";
 import { isTeacherAuthenticated } from "@/server/auth/teacher-session";
 import { getReadyDb } from "@/server/db/client";
@@ -13,7 +15,12 @@ import {
   getWeeklyMinutesMap,
   rowToStudent,
 } from "@/server/queries/students";
-import { students } from "@/server/db/schema";
+import {
+  curriculumProgress,
+  skillScores,
+  students,
+  xpLedger,
+} from "@/server/db/schema";
 
 const practiceSchema = z.object({
   clientId: z.string().min(8).max(80),
@@ -212,6 +219,133 @@ export async function syncPracticeSessionsAction(
       ok: false,
       error: "No se pudo sincronizar. La cola sigue a salvo.",
       code: "SYNC_ERROR",
+    };
+  }
+}
+
+const curriculumSyncSchema = z.object({
+  clientId: z.string().min(8).max(80),
+  studentId: z.string().min(3).max(80),
+  nodeId: z.string().regex(/^cur-(ritmo|melodia|armonia)-[1-5]$/),
+  stars: z.number().int().min(1).max(3),
+  accuracy: z.number().int().min(0).max(100),
+  xp: z.number().int().min(0).max(10_000),
+  createdAt: z.string().min(8).max(40),
+});
+
+export async function syncCurriculumResultAction(
+  input: unknown,
+): Promise<ActionResult<{ nodeId: string }>> {
+  const parsed = curriculumSyncSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "El resultado de la lección no tiene un formato válido.",
+      code: "INVALID_INPUT",
+    };
+  }
+
+  const data = parsed.data;
+  if (!(await canWriteStudent(data.studentId))) {
+    return {
+      ok: false,
+      error: "No puedes guardar progreso de otro alumno.",
+      code: "UNAUTHORIZED",
+    };
+  }
+
+  const node = CURRICULUM_BY_ID.get(data.nodeId);
+  if (!node) {
+    return {
+      ok: false,
+      error: "Lección no reconocida.",
+      code: "NOT_FOUND",
+    };
+  }
+
+  const skill =
+    node.branch === "ritmo"
+      ? ("rhythm" as const)
+      : node.branch === "melodia"
+        ? ("melody" as const)
+        : ("harmony" as const);
+
+  try {
+    const db = await getReadyDb();
+    const saved = await db.transaction(async (tx) => {
+      const studentRows = await tx
+        .select({ id: students.id })
+        .from(students)
+        .where(eq(students.id, data.studentId))
+        .limit(1);
+      if (!studentRows[0]) return false;
+
+      await tx
+        .insert(curriculumProgress)
+        .values({
+          id: `curriculum_${data.studentId}_${node.id}`,
+          studentId: data.studentId,
+          nodeId: node.id,
+          branch: node.branch,
+          level: node.level,
+          stars: data.stars,
+          accuracy: data.accuracy,
+          createdAt: data.createdAt,
+          updatedAt: data.createdAt,
+        })
+        .onConflictDoUpdate({
+          target: [curriculumProgress.studentId, curriculumProgress.nodeId],
+          set: {
+            stars: sql`max(${curriculumProgress.stars}, ${data.stars})`,
+            accuracy: sql`max(${curriculumProgress.accuracy}, ${data.accuracy})`,
+            updatedAt: sql`max(${curriculumProgress.updatedAt}, ${data.createdAt})`,
+          },
+        });
+
+      await tx
+        .insert(xpLedger)
+        .values({
+          id: xpRowId(data.clientId),
+          studentId: data.studentId,
+          amount: data.xp,
+          source: "lesson",
+          detail: node.title,
+          createdAt: data.createdAt,
+          syncedFrom: "device",
+        })
+        .onConflictDoNothing();
+
+      await tx
+        .insert(skillScores)
+        .values({
+          id: scoreRowId(data.clientId),
+          studentId: data.studentId,
+          skill,
+          score: data.accuracy,
+          source: "lesson",
+          createdAt: data.createdAt,
+          syncedFrom: "offline",
+        })
+        .onConflictDoNothing();
+
+      return true;
+    });
+
+    if (!saved) {
+      return {
+        ok: false,
+        error: "Alumno no encontrado en la academia.",
+        code: "NOT_FOUND",
+      };
+    }
+
+    return { ok: true, data: { nodeId: node.id } };
+  } catch (error) {
+    console.error("[leo] Error al sincronizar lección", error);
+    return {
+      ok: false,
+      error: "No se pudo sincronizar la lección.",
+      code: "DB_ERROR",
     };
   }
 }

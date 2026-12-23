@@ -35,6 +35,7 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
     progressState,
     pendingSync,
     hydrated,
+    reloadProgress,
   } = useAcademy();
   const router = useRouter();
   const [heroNode, setHeroNode] = useState<CurriculumNode | null>(null);
@@ -142,15 +143,17 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
   }
 
   const isOfflineStatus =
-    offlineMode ||
-    syncState === "offline" ||
-    progressState === "error" ||
-    pendingSync > 0;
-  const statusLabel = isOfflineStatus
-    ? "Sin conexión · guardado aquí"
-    : hydrated
-      ? "Todo guardado"
-      : "Sincronizando…";
+    offlineMode || syncState === "offline" || progressState === "error";
+  const isAllSaved =
+    pendingSync === 0 && hydrated && !isOfflineStatus;
+  const statusLabel =
+    pendingSync > 0
+      ? `Guardado en este celular · Subiendo (${pendingSync})...`
+      : isOfflineStatus
+        ? "Sin conexión · guardado aquí"
+        : isAllSaved
+          ? "Todo guardado"
+          : "Sincronizando…";
 
   return (
     <div className="space-y-6">
@@ -164,11 +167,20 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
             <span
               className={cn(
                 "h-2 w-2 rounded-full",
-                isOfflineStatus ? "bg-amber-500" : "bg-[#10B981]",
+                pendingSync > 0 || isOfflineStatus ? "bg-amber-500" : "bg-[#10B981]",
               )}
               aria-hidden
             />
             {statusLabel}
+            {pendingSync > 0 ? (
+              <button
+                type="button"
+                onClick={() => void reloadProgress()}
+                className="ml-1 font-semibold text-[#2563EB] underline-offset-2 hover:underline"
+              >
+                Reintentar
+              </button>
+            ) : null}
           </p>
         </div>
 

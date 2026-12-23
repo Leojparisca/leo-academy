@@ -270,11 +270,65 @@ export async function queueMutation(
 export async function pendingMutationCount() {
   // Student-creation rows are teacher-only and are replayed by the dashboard;
   // they must not hold back the student's practice/backup merge.
-  return getLocalDb()
-    .offlineQueue.where("status")
-    .equals("pending")
-    .and((entry) => entry.kind !== "student")
-    .count();
+  const db = getLocalDb();
+  const [queued, unsyncedCurriculum] = await Promise.all([
+    db.offlineQueue
+      .where("status")
+      .equals("pending")
+      .and((entry) => entry.kind !== "student")
+      .count(),
+    db.curriculumProgress.where("synced").equals(0).count(),
+  ]);
+  return queued + unsyncedCurriculum;
+}
+
+export async function readUnsyncedCurriculum(studentId: string) {
+  const db = getLocalDb();
+  const rows = await db.curriculumProgress
+    .where("studentId")
+    .equals(studentId)
+    .and((row) => row.synced === 0)
+    .toArray();
+  return rows.map((row) => ({
+    nodeId: row.nodeId,
+    stars: row.stars,
+    accuracy: row.accuracy,
+    xp: 0,
+    clientId: `curr-${studentId}-${row.nodeId}`,
+    createdAt: row.updatedAt,
+  }));
+}
+
+export async function markCurriculumSynced(
+  studentId: string,
+  nodeId: string,
+  clientId?: string,
+) {
+  const db = getLocalDb();
+  await db.transaction(
+    "rw",
+    db.curriculumProgress,
+    db.xpLedger,
+    db.skillScores,
+    async () => {
+      await db.curriculumProgress
+        .where("[studentId+nodeId]")
+        .equals([studentId, nodeId])
+        .modify({ synced: 1 });
+      if (clientId) {
+        await db.xpLedger
+          .where("studentId")
+          .equals(studentId)
+          .and((row) => row.clientId === clientId)
+          .modify({ synced: 1 });
+        await db.skillScores
+          .where("studentId")
+          .equals(studentId)
+          .and((row) => row.clientId === clientId)
+          .modify({ synced: 1 });
+      }
+    },
+  );
 }
 
 /** Same unambiguous alphabet as the server: no O/0, I/1 or L. */

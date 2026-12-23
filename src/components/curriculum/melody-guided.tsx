@@ -299,7 +299,16 @@ export function MelodyGuided({
             <motion.button
               key={midi}
               type="button"
-              onClick={() => press(midi)}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                press(midi);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  press(midi);
+                }
+              }}
               animate={isWrong ? { x: [0, -4, 4, -3, 3, 0] } : { x: 0 }}
               transition={{ duration: 0.32 }}
               aria-label={`Toca ${formatMidi(midi, "solfege", false)}${
