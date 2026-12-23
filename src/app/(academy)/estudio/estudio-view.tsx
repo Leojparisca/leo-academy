@@ -1,6 +1,6 @@
 "use client";
 
-import { Drum, FlaskConical, Piano } from "lucide-react";
+import { Drum, Music2, Piano } from "lucide-react";
 import { useState } from "react";
 import { KeyboardStudio } from "@/components/studio/keyboard-studio";
 import { LabStudio } from "@/components/studio/lab-studio";
@@ -8,20 +8,39 @@ import { RhythmStudio } from "@/components/studio/rhythm-studio";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { id: "keyboard" as const, label: "Piano", icon: Piano },
-  { id: "rhythm" as const, label: "Ritmo", icon: Drum },
-  { id: "lab" as const, label: "Armonía", icon: FlaskConical },
+  {
+    id: "keyboard" as const,
+    label: "Piano libre",
+    icon: Piano,
+    hint: "Toca libremente, prueba acordes rápidos o acompaña una pista.",
+  },
+  {
+    id: "rhythm" as const,
+    label: "Metrónomo",
+    icon: Drum,
+    hint: "Marca el pulso para practicar con tu instrumento o tus manos.",
+  },
+  {
+    id: "lab" as const,
+    label: "Acordes",
+    icon: Music2,
+    hint: "Elige cualquier nota para escuchar su acorde y ver qué teclas usar.",
+  },
 ];
 
 export function EstudioView() {
   const [tab, setTab] = useState<"keyboard" | "rhythm" | "lab">("keyboard");
+  const current = TABS.find((item) => item.id === tab) ?? TABS[0];
 
   return (
-    <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
+    <div className="space-y-4">
+      <header className="space-y-1">
         <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
           Estudio
         </h1>
+        <p className="text-[13px] leading-snug text-[#5B6B82]">
+          {current.hint}
+        </p>
       </header>
 
       <div

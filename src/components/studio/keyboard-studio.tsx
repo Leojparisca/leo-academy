@@ -76,16 +76,16 @@ const NAMING_OPTIONS: Array<{
 ];
 
 const PRESETS: Array<{ id: EnginePreset; label: string }> = [
+  { id: "grand", label: "Piano Real" },
   { id: "rhodes", label: "Rhodes" },
-  { id: "grand", label: "Gran Piano" },
   { id: "glass", label: "Cristal" },
 ];
 
 const CHORD_PADS = [
-  { name: "Cmaj7", degree: "I∆7", root: 0, intervals: [0, 4, 7, 11] },
-  { name: "Am7", degree: "vi7", root: 9, intervals: [0, 3, 7, 10] },
-  { name: "Fmaj7", degree: "IV∆7", root: 5, intervals: [0, 4, 7, 11] },
-  { name: "G7", degree: "V7", root: 7, intervals: [0, 4, 7, 10] },
+  { name: "Do", degree: "C", root: 0, intervals: [0, 4, 7] },
+  { name: "Lam", degree: "Am", root: 9, intervals: [0, 3, 7] },
+  { name: "Fa", degree: "F", root: 5, intervals: [0, 4, 7] },
+  { name: "Sol", degree: "G", root: 7, intervals: [0, 4, 7] },
 ] as const;
 
 type BackingTrackId = "off" | "pop" | "ballad" | "groove";
@@ -191,6 +191,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
   const [portrait, setPortrait] = useState(false);
   const [prefsReady, setPrefsReady] = useState(false);
   const [backingTrack, setBackingTrack] = useState<BackingTrackId>("off");
+  const [showSettings, setShowSettings] = useState(false);
 
   const padTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -616,34 +617,81 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
         onFullscreen={() => void enterImmersive()}
       />
 
-      {/* Backing tracks bar: Play over a live synthesized band */}
-      <div className="flex items-center gap-1.5 overflow-x-auto rounded-full border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
-        <span className="flex-none pl-2 text-[11px] font-semibold text-[#5B6B82]">
-          Pista:
-        </span>
-        {BACKING_TRACKS.map((track) => {
-          const selected = backingTrack === track.id;
-          return (
-            <button
-              key={track.id}
-              type="button"
-              onClick={() => setBackingTrack(track.id)}
-              className={cn(
-                "flex-none rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
-                selected
-                  ? track.id === "off"
-                    ? "bg-[#F5F7FC] text-[#0F172A]"
-                    : "bg-[#2563EB] text-white"
-                  : "text-[#5B6B82] hover:text-[#0F172A]",
-              )}
-            >
-              {track.label}
-            </button>
-          );
-        })}
+      {/* Quick 4-chord strip: instant musical payoff for beginners */}
+      <div className="rounded-3xl border border-[#E2E8F0] bg-white p-3 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <span className="text-[11px] font-semibold text-[#5B6B82]">
+            Toca un acorde para escucharlo en el piano
+          </span>
+          {seconds > 0 && (
+            <span className="text-[11px] font-semibold tabular-nums text-[#2563EB]">
+              {formatTimer(seconds)}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {CHORD_PADS.map((pad) => {
+            const isPlaying = playingPad === pad.name;
+            return (
+              <button
+                key={pad.name}
+                type="button"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  playPad(pad);
+                }}
+                className={cn(
+                  "flex flex-col items-center justify-center rounded-2xl border py-2.5 transition-all active:scale-[0.97]",
+                  isPlaying
+                    ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
+                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#0F172A] hover:border-[#CBD5E1]",
+                )}
+              >
+                <span className="text-[14px] font-bold leading-none">{pad.name}</span>
+                <span className="mt-1 text-[10px] font-medium text-[#5B6B82]">
+                  {pad.degree}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Single compact row for octave and timbre (Grand · Rhodes) */}
+      {/* Backing tracks bar */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-full border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+          <span className="flex-none pl-2 text-[11px] font-semibold text-[#5B6B82]">
+            Acompañamiento:
+          </span>
+          {BACKING_TRACKS.map((track) => {
+            const selected = backingTrack === track.id;
+            return (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => setBackingTrack(track.id)}
+                className={cn(
+                  "flex-none rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
+                  selected
+                    ? track.id === "off"
+                      ? "bg-[#F5F7FC] text-[#0F172A]"
+                      : "bg-[#2563EB] text-white"
+                    : "text-[#5B6B82] hover:text-[#0F172A]",
+                )}
+              >
+                {track.label}
+              </button>
+            );
+          })}
+        </div>
+        {backingTrack !== "off" && (
+          <p className="px-2 text-[11px] font-medium text-[#2563EB]">
+            Tip: improvisa tocando cualquier tecla blanca (escala de Do mayor) encima de la pista.
+          </p>
+        )}
+      </div>
+
+      {/* Essential controls: Octave, Piano Real / Rhodes, Pedal */}
       <div className="flex items-center justify-between gap-2 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
         <div className="flex items-center gap-1">
           <button
@@ -671,7 +719,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
 
         <div className="flex items-center gap-1 rounded-full bg-[#F5F7FC] p-0.5">
           {[
-            { id: "grand" as const, label: "Grand" },
+            { id: "grand" as const, label: "Piano Real" },
             { id: "rhodes" as const, label: "Rhodes" },
           ].map((option) => (
             <button
@@ -680,7 +728,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
               onClick={() => setPreset(option.id)}
               aria-pressed={preset === option.id}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                 preset === option.id
                   ? "bg-white text-[#2563EB] shadow-sm"
                   : "text-[#5B6B82] hover:text-[#0F172A]",
@@ -713,68 +761,95 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
           startMidi={startMidi}
           octaves={octaves}
           naming={naming}
-          activeMidis={activeMidis}
+          activeMidis={new Set(displayMidis)}
           onPress={press}
           onRelease={release}
           fingering={fingering}
         />
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setFingering((value) => !value)}
-              aria-pressed={fingering}
-              className={cn(
-                "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                fingering
-                  ? "bg-[#EAF1FF] text-[#2563EB]"
-                  : "bg-[#F5F7FC] text-[#5B6B82]",
-              )}
-            >
-              1·3·5
-            </button>
-
-            <select
-              value={naming}
-              onChange={(event) => setNaming(event.target.value as NamingMode)}
-              aria-label="Nomenclatura de las notas"
-              className="rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
-            >
-              {NAMING_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={view}
-              onChange={(event) => changeView(event.target.value as ViewMode)}
-              aria-label="Vista del teclado"
-              className="rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
-            >
-              {VIEW_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            onClick={() => setShowSettings((value) => !value)}
+            aria-expanded={showSettings}
+            className="flex items-center gap-1.5 rounded-full bg-[#F5F7FC] px-3 py-1.5 text-[11px] font-semibold text-[#5B6B82] transition-colors hover:text-[#0F172A]"
+          >
+            <SlidersHorizontal size={12} />
+            Ajustes del teclado
+            <ChevronDown
+              size={12}
+              className={cn("transition-transform", showSettings && "rotate-180")}
+            />
+          </button>
 
           <button
             type="button"
-            onClick={() => void midi.connect()}
-            disabled={!midi.supported}
-            title={midiLabel}
-            className={cn(
-              "rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[10px] font-semibold disabled:opacity-50",
-              midi.status === "ready" ? "text-[#10B981]" : "text-[#5B6B82]",
-            )}
+            onClick={() => void enterImmersive()}
+            className="flex items-center gap-1.5 rounded-full bg-[#F5F7FC] px-3 py-1.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:bg-[#EAF1FF] hover:text-[#2563EB]"
           >
-            {midi.status === "ready" ? midiLabel : "MIDI"}
+            <Maximize2 size={12} />
+            Pantalla completa
           </button>
         </div>
+
+        {showSettings && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F5F7FC] p-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFingering((value) => !value)}
+                aria-pressed={fingering}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  fingering
+                    ? "bg-[#EAF1FF] text-[#2563EB]"
+                    : "bg-white text-[#5B6B82]",
+                )}
+              >
+                Dedos 1·3·5
+              </button>
+
+              <select
+                value={naming}
+                onChange={(event) => setNaming(event.target.value as NamingMode)}
+                aria-label="Nomenclatura de las notas"
+                className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
+              >
+                {NAMING_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={view}
+                onChange={(event) => changeView(event.target.value as ViewMode)}
+                aria-label="Vista del teclado"
+                className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
+              >
+                {VIEW_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void midi.connect()}
+              disabled={!midi.supported}
+              title={midiLabel}
+              className={cn(
+                "rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[10px] font-semibold disabled:opacity-50",
+                midi.status === "ready" ? "text-[#10B981]" : "text-[#5B6B82]",
+              )}
+            >
+              {midi.status === "ready" ? midiLabel : "Conectar MIDI"}
+            </button>
+          </div>
+        )}
       </div>
 
       {fullscreen &&

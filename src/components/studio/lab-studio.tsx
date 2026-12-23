@@ -1,10 +1,8 @@
 "use client";
 
-import { Lightbulb, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
+import { Lightbulb, Play, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { useAudioEngine } from "@/lib/use-audio-engine";
-import { useMetronome } from "@/lib/use-metronome";
 import { cn } from "@/lib/utils";
 
 const LAB_KEYS = [
@@ -22,22 +20,23 @@ const LAB_KEYS = [
   { english: "F", spanish: "Fa", pc: 5 },
 ];
 
-const PC_NAMES = [
-  "C",
-  "C#",
-  "D",
-  "D#",
-  "E",
-  "F",
-  "F#",
-  "G",
-  "G#",
-  "A",
-  "A#",
-  "B",
+const SPANISH_NOTES = [
+  "Do",
+  "Do♯",
+  "Re",
+  "Re♯",
+  "Mi",
+  "Fa",
+  "Fa♯",
+  "Sol",
+  "Sol♯",
+  "La",
+  "La♯",
+  "Si",
 ];
 
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11, 12];
+const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10, 12];
 
 /** Keep SSR and client trig output identical to avoid hydration drift. */
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
@@ -45,90 +44,102 @@ const round3 = (value: number) => Math.round(value * 1000) / 1000;
 export function LabStudio({ active = true }: { active?: boolean }) {
   const [selected, setSelected] = useState(0);
   const [minor, setMinor] = useState(false);
-  const [bpm, setBpm] = useState(72);
   const audio = useAudioEngine();
-  const metronome = useMetronome(bpm, active);
   const timersRef = useRef<number[]>([]);
 
   const key = LAB_KEYS[selected];
   const intervals = minor ? [0, 3, 7] : [0, 4, 7];
 
-  const chordNotes = useMemo(() => {
-    return intervals.map((interval) => 60 + key.pc + interval);
-  }, [intervals, key.pc]);
+  const chordNotes = useMemo(
+    () => intervals.map((interval) => 60 + key.pc + interval),
+    [intervals, key.pc],
+  );
 
   const chordLabels = useMemo(
-    () =>
-      chordNotes.map((midi) => `${PC_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`),
+    () => chordNotes.map((midi) => SPANISH_NOTES[midi % 12]),
     [chordNotes],
   );
 
   const scaleNotes = useMemo(() => {
-    return MAJOR_SCALE.map((interval) => 60 + key.pc + interval);
-  }, [key.pc]);
+    const pattern = minor ? MINOR_SCALE : MAJOR_SCALE;
+    return pattern.map((interval) => 60 + key.pc + interval);
+  }, [key.pc, minor]);
 
   useEffect(() => {
+    if (!active) {
+      for (const timer of timersRef.current) window.clearTimeout(timer);
+      timersRef.current = [];
+    }
     return () => {
       for (const timer of timersRef.current) window.clearTimeout(timer);
       timersRef.current = [];
     };
-  }, []);
+  }, [active]);
 
   const playScale = () => {
+    audio.unlock();
     for (const timer of timersRef.current) window.clearTimeout(timer);
     timersRef.current = [];
-    const gap = Math.max(120, (60 / bpm) * 420);
     scaleNotes.forEach((midi, index) => {
       timersRef.current.push(
-        window.setTimeout(() => audio.playNote(midi, 0.34, 0.72), index * gap),
+        window.setTimeout(() => audio.playNote(midi, 0.45, 0.78), index * 260),
       );
     });
   };
 
-  const playKey = (index: number) => {
+  const playKey = (index: number, nextMinor = minor) => {
+    audio.unlock();
     setSelected(index);
     const next = LAB_KEYS[index];
-    const nextIntervals = minor ? [0, 3, 7] : [0, 4, 7];
+    const nextIntervals = nextMinor ? [0, 3, 7] : [0, 4, 7];
     const notes = nextIntervals.map((interval) => 60 + next.pc + interval);
-    audio.playChord(notes, 1.9);
+    audio.playChord(notes, 1.9, 0.78);
   };
 
+  const neighborLeft = LAB_KEYS[(selected + 11) % 12];
+  const neighborRight = LAB_KEYS[(selected + 1) % 12];
+
   return (
-    <div className="space-y-5">
-      <section className="neu-card relative overflow-hidden rounded-[26px] p-5">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-royal/10 blur-3xl"
-        />
-        <div className="relative flex items-start justify-between gap-3">
+    <div className="space-y-4">
+      <section className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_28px_rgba(15,23,42,0.05)]">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="eyebrow text-[7px]">Laboratorio de armonía</p>
-            <h2 className="mt-1.5 font-display text-[23px] leading-none text-ivory">
-              Círculo de quintas
+            <h2 className="font-display text-[20px] font-bold leading-tight text-[#0F172A]">
+              Explorador de acordes
             </h2>
-            <p className="mt-1.5 text-[9.5px] text-muted">
-              Doce puertas. Toca una para escuchar su tríada.
+            <p className="mt-1 text-[12px] text-[#5B6B82]">
+              Toca cualquier nota del círculo para escuchar cómo suena su acorde.
             </p>
           </div>
-          <div className="flex flex-none items-center gap-0.5 rounded-[11px] border border-white/[0.055] bg-black/20 p-0.5">
+          <div className="flex flex-none items-center gap-0.5 rounded-full bg-[#F5F7FC] p-1">
             <button
               type="button"
-              onClick={() => setMinor(false)}
+              onClick={() => {
+                setMinor(false);
+                playKey(selected, false);
+              }}
               aria-pressed={!minor}
               className={cn(
-                "rounded-[8px] px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-all",
-                !minor ? "bg-white/[0.08] text-ivory" : "text-faint",
+                "rounded-full px-3 py-1 text-[12px] font-semibold transition-colors",
+                !minor
+                  ? "bg-white text-[#2563EB] shadow-sm"
+                  : "text-[#5B6B82] hover:text-[#0F172A]",
               )}
             >
               Mayor
             </button>
             <button
               type="button"
-              onClick={() => setMinor(true)}
+              onClick={() => {
+                setMinor(true);
+                playKey(selected, true);
+              }}
               aria-pressed={minor}
               className={cn(
-                "rounded-[8px] px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-all",
-                minor ? "bg-white/[0.08] text-ivory" : "text-faint",
+                "rounded-full px-3 py-1 text-[12px] font-semibold transition-colors",
+                minor
+                  ? "bg-white text-[#2563EB] shadow-sm"
+                  : "text-[#5B6B82] hover:text-[#0F172A]",
               )}
             >
               Menor
@@ -147,22 +158,22 @@ export function LabStudio({ active = true }: { active?: boolean }) {
               cy="50"
               r="42"
               fill="none"
-              stroke="rgba(255,255,255,0.055)"
-              strokeWidth="0.5"
+              stroke="#E2E8F0"
+              strokeWidth="0.8"
             />
             <circle
               cx="50"
               cy="50"
               r="28"
               fill="none"
-              stroke="rgba(56,189,248,0.09)"
-              strokeWidth="0.3"
-              strokeDasharray="1.5 2.5"
+              stroke="#DBEAFE"
+              strokeWidth="0.6"
+              strokeDasharray="1.8 2.2"
             />
             {LAB_KEYS.map((item, index) => {
               const angle = (index / 12) * Math.PI * 2 - Math.PI / 2;
-              const x1 = round3(50 + Math.cos(angle) * 36);
-              const y1 = round3(50 + Math.sin(angle) * 36);
+              const x1 = round3(50 + Math.cos(angle) * 35);
+              const y1 = round3(50 + Math.sin(angle) * 35);
               const x2 = round3(50 + Math.cos(angle) * 41);
               const y2 = round3(50 + Math.sin(angle) * 41);
               return (
@@ -172,12 +183,8 @@ export function LabStudio({ active = true }: { active?: boolean }) {
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={
-                    index === selected
-                      ? "rgba(56,189,248,0.45)"
-                      : "rgba(255,255,255,0.07)"
-                  }
-                  strokeWidth="0.4"
+                  stroke={index === selected ? "#2563EB" : "#E2E8F0"}
+                  strokeWidth={index === selected ? "0.9" : "0.5"}
                 />
               );
             })}
@@ -187,20 +194,22 @@ export function LabStudio({ active = true }: { active?: boolean }) {
             const angle = (index / 12) * Math.PI * 2 - Math.PI / 2;
             const left = round3(50 + Math.cos(angle) * 42);
             const top = round3(50 + Math.sin(angle) * 42);
-            const active = index === selected;
+            const activeKey = index === selected;
             return (
               <button
                 key={item.english}
                 type="button"
-                onClick={() => playKey(index)}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  playKey(index);
+                }}
                 aria-label={`${item.spanish} ${minor ? "menor" : "mayor"}`}
-                aria-pressed={active}
+                aria-pressed={activeKey}
                 className={cn(
-                  "absolute grid h-[38px] w-[38px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border text-[9.5px] font-semibold",
-                  "transition-all duration-300",
-                  active
-                    ? "border-cyan-200/35 bg-[linear-gradient(145deg,#1482ff,#0a4fb2)] text-white shadow-[0_0_22px_rgba(13,110,253,0.4),inset_0_1px_0_rgba(255,255,255,0.35)]"
-                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82] hover:border-[#CBD5E1] hover:text-[#0F172A]",
+                  "absolute grid h-[40px] w-[40px] -translate-x-1/2 -translate-y-1/2 touch-none select-none place-items-center rounded-full border text-[11px] font-bold transition-all duration-150",
+                  activeKey
+                    ? "scale-110 border-[#2563EB] bg-[#2563EB] text-white shadow-[0_8px_18px_rgba(37,99,235,0.3)]"
+                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#0F172A] hover:border-[#94A3B8]",
                 )}
                 style={{ left: `${left}%`, top: `${top}%` }}
               >
@@ -209,137 +218,55 @@ export function LabStudio({ active = true }: { active?: boolean }) {
             );
           })}
 
-          <div className="absolute inset-[29%] flex flex-col items-center justify-center text-center">
-            <span className="font-display text-[10px] italic text-faint">
-              {minor ? "menor" : "mayor"}
+          <div className="absolute inset-[27%] flex flex-col items-center justify-center text-center">
+            <span className="text-[11px] font-semibold text-[#5B6B82]">
+              Acorde {minor ? "menor" : "mayor"}
             </span>
-            <span className="font-display text-[27px] leading-none text-ivory">
+            <span className="mt-0.5 font-display text-[28px] font-bold leading-none text-[#0F172A]">
               {key.spanish}
+              {minor ? "m" : ""}
             </span>
-            <span className="mt-1 text-[7px] font-semibold uppercase tracking-[0.15em] text-glow">
+            <span className="mt-1.5 rounded-full bg-[#EAF1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#2563EB]">
               {chordLabels.join(" · ")}
             </span>
-            <button
-              type="button"
-              onClick={() => audio.playChord(chordNotes, 1.9)}
-              aria-label={`Escuchar ${key.spanish} ${minor ? "menor" : "mayor"}`}
-              className="neu-icon mt-2 h-8 w-8 min-h-0 rounded-full text-glow"
-            >
-              <Play size={10} fill="currentColor" />
-            </button>
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              audio.unlock();
+              audio.playChord(chordNotes, 2.2, 0.8);
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#0B0F19] px-4 text-[13px] font-bold text-white hover:bg-[#1E293B]"
+          >
+            <Play size={14} fill="currentColor" />
+            Escuchar acorde
+          </button>
           <button
             type="button"
             onClick={playScale}
-            className="neu-button h-9 min-h-0 flex-1 rounded-[12px] text-[9px]"
+            className="flex h-11 items-center justify-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-4 text-[13px] font-bold text-[#0F172A] hover:bg-[#EAF1FF] hover:text-[#2563EB]"
           >
-            <Sparkles size={12} className="text-glow" />
-            Escuchar escala de {key.spanish}
-          </button>
-          <button
-            type="button"
-            onClick={() => audio.playChord(chordNotes, 2.4)}
-            aria-label="Repetir acorde"
-            className="neu-icon h-9 w-9 min-h-0 rounded-[12px]"
-          >
-            <RotateCcw size={13} />
+            <Sparkles size={14} />
+            Escuchar escala
           </button>
         </div>
       </section>
 
-      <section aria-labelledby="metronomo">
-        <SectionHeading
-          index="02"
-          title="Metrónomo"
-          meta={
-            <span className="text-[7px] font-semibold uppercase tracking-[0.16em] text-faint">
-              4 / 4 · Negra
-            </span>
-          }
-        />
-        <div className="neu-card mt-3 overflow-hidden rounded-[22px] p-4">
-          <div className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-[7px] font-semibold uppercase tracking-[0.18em] text-faint">
-                Tempo
-              </p>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="font-display text-[32px] leading-none tabular-nums text-ivory">
-                  {bpm}
-                </span>
-                <span className="text-[8px] font-semibold uppercase tracking-[0.14em] text-faint">
-                  bpm
-                </span>
-              </div>
-            </div>
-
-            <div className="flex gap-1.5">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <span
-                  key={index}
-                  className={cn(
-                    "h-2 w-2 rounded-full transition-all duration-150",
-                    metronome.running && metronome.beat === index
-                      ? "scale-125 bg-glow shadow-[0_0_12px_rgba(56,189,248,0.9)]"
-                      : index === 0
-                        ? "bg-white/20"
-                        : "bg-white/10",
-                  )}
-                />
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={metronome.toggle}
-              aria-pressed={metronome.running}
-              aria-label={
-                metronome.running ? "Detener metrónomo" : "Iniciar metrónomo"
-              }
-              className={cn(
-                "neu-button h-11 w-11 flex-none rounded-full p-0",
-                metronome.running &&
-                  "border-cyan-300/30 text-glow shadow-[inset_4px_4px_10px_#03070D,inset_-3px_-3px_8px_rgba(56,189,248,0.12)]",
-              )}
-            >
-              {metronome.running ? (
-                <Pause size={15} fill="currentColor" />
-              ) : (
-                <Play size={15} fill="currentColor" className="ml-0.5" />
-              )}
-            </button>
-          </div>
-
-          <div className="mt-4">
-            <input
-              className="range-neu h-[6px]"
-              type="range"
-              min={40}
-              max={180}
-              value={bpm}
-              onChange={(event) => setBpm(Number(event.target.value))}
-              aria-label="Tempo del metrónomo en BPM"
-            />
-            <div className="mt-1.5 flex justify-between text-[7px] font-semibold uppercase tracking-[0.14em] text-faint/60">
-              <span>Adagio · 40</span>
-              <span>Presto · 180</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="neu-inset flex items-start gap-3 rounded-[18px] p-4">
-        <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-ember/10 text-ember">
-          <Lightbulb size={13} />
+      <div className="flex items-start gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4">
+        <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-[#FEF3C7] text-[#D97706]">
+          <Lightbulb size={15} />
         </span>
-        <p className="text-[10px] leading-[1.55] text-muted">
-          Las tonalidades vecinas comparten casi todas sus notas. Si dominas{" "}
-          <span className="text-ivory">{key.spanish}</span>, ya conoces media{" "}
-          <span className="text-ivory">Sol</span> y media{" "}
-          <span className="text-ivory">Fa</span>.
+        <p className="text-[12px] leading-relaxed text-[#5B6B82]">
+          <strong className="font-semibold text-[#0F172A]">
+            ¿Cómo usar esto en canciones?
+          </strong>{" "}
+          Los acordes vecinos en el círculo combinan perfecto entre sí. Si tocas{" "}
+          <strong className="text-[#0F172A]">{key.spanish}</strong>, prueba pasar a{" "}
+          <strong className="text-[#0F172A]">{neighborLeft.spanish}</strong> o{" "}
+          <strong className="text-[#0F172A]">{neighborRight.spanish}</strong>.
         </p>
       </div>
     </div>

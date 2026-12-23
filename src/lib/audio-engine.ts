@@ -159,6 +159,35 @@ function makeImpulse(context: AudioContext, seconds = 2.8): AudioBuffer {
   return buffer;
 }
 
+const SALAMANDER_BASE = "https://tonejs.github.io/audio/salamander/";
+const SALAMANDER_CACHE = "leo-salamander-piano-v1";
+/**
+ * Salamander Grand Piano (CC-BY-3.0) multi-samples every 3 semitones.
+ * Ordered middle-out so C3-C5 loads first (<400ms) for immediate realism.
+ */
+const PIANO_SAMPLES: ReadonlyArray<readonly [number, string]> = [
+  [60, "C4.mp3"],
+  [63, "Ds4.mp3"],
+  [66, "Fs4.mp3"],
+  [69, "A4.mp3"],
+  [48, "C3.mp3"],
+  [51, "Ds3.mp3"],
+  [54, "Fs3.mp3"],
+  [57, "A3.mp3"],
+  [72, "C5.mp3"],
+  [75, "Ds5.mp3"],
+  [78, "Fs5.mp3"],
+  [81, "A5.mp3"],
+  [36, "C2.mp3"],
+  [39, "Ds2.mp3"],
+  [42, "Fs2.mp3"],
+  [45, "A2.mp3"],
+  [84, "C6.mp3"],
+  [87, "Ds6.mp3"],
+  [90, "Fs6.mp3"],
+  [93, "A6.mp3"],
+];
+
 class AudioEngine {
   private context: AudioContext | null = null;
   private input: GainNode | null = null;
@@ -166,9 +195,11 @@ class AudioEngine {
   private analyser: AnalyserNode | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private samples = new Map<number, AudioBuffer>();
+  private samplesLoading = false;
   private voices = new Map<number, Voice>();
   private listeners = new Set<() => void>();
-  private preset: EnginePreset = "rhodes";
+  private preset: EnginePreset = "grand";
   private volume = 72;
   private sustainOn = false;
   private ready = false;
@@ -433,11 +464,68 @@ class AudioEngine {
         if (context.state !== "running") this.setSilent(true);
         else this.scheduleSilenceCheck(160);
       };
+      void this.preloadPianoSamples(context);
       this.notify();
       return context;
     } catch {
       return null;
     }
+  }
+
+  private async preloadPianoSamples(context: AudioContext) {
+    if (this.samplesLoading || typeof fetch === "undefined") return;
+    this.samplesLoading = true;
+    let cache: Cache | null = null;
+    try {
+      if (typeof caches !== "undefined") {
+        cache = await caches.open(SALAMANDER_CACHE);
+      }
+    } catch {
+      cache = null;
+    }
+
+    const loadOne = async (midi: number, file: string) => {
+      if (this.samples.has(midi)) return;
+      const url = `${SALAMANDER_BASE}${file}`;
+      try {
+        let response = cache ? await cache.match(url) : undefined;
+        if (!response) {
+          const fetched = await fetch(url, { mode: "cors" });
+          if (!fetched.ok) return;
+          if (cache) {
+            void cache.put(url, fetched.clone()).catch(() => undefined);
+          }
+          response = fetched;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const decoded = await context.decodeAudioData(arrayBuffer);
+        this.samples.set(midi, decoded);
+      } catch {
+        // Offline or decode failure: synthesis fallback handles playback silently.
+      }
+    };
+
+    // Load in batches of 4 so C3-C5 decodes immediately without saturating mobile bandwidth.
+    for (let i = 0; i < PIANO_SAMPLES.length; i += 4) {
+      await Promise.all(
+        PIANO_SAMPLES.slice(i, i + 4).map(([midi, file]) => loadOne(midi, file)),
+      );
+    }
+  }
+
+  private nearestSample(midi: number): { sampleMidi: number; buffer: AudioBuffer } | null {
+    if (this.samples.size === 0) return null;
+    let bestMidi = -1;
+    let bestDiff = Number.POSITIVE_INFINITY;
+    for (const sampleMidi of this.samples.keys()) {
+      const diff = Math.abs(midi - sampleMidi);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestMidi = sampleMidi;
+      }
+    }
+    const buffer = this.samples.get(bestMidi);
+    return buffer ? { sampleMidi: bestMidi, buffer } : null;
   }
 
   unlock() {
@@ -515,8 +603,71 @@ class AudioEngine {
     { when, wet }: { when?: number; wet?: number } = {},
   ): Voice | null {
     if (!this.input || !this.reverbSend) return null;
-    const preset = PRESETS[this.preset];
     const now = Math.max(context.currentTime, when ?? context.currentTime + 0.004);
+
+    // Use real Salamander Grand Piano samples whenever available for "grand" and "rhodes".
+    const sampled = this.preset !== "glass" ? this.nearestSample(midi) : null;
+    if (sampled) {
+      const source = context.createBufferSource();
+      source.buffer = sampled.buffer;
+      source.playbackRate.value = Math.pow(2, (midi - sampled.sampleMidi) / 12);
+
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.Q.value = 0.5;
+      const maxCut = context.sampleRate * 0.45;
+      const targetCut =
+        this.preset === "rhodes"
+          ? clamp(1600 + velocity * 1400, 900, 3400)
+          : clamp(4200 + velocity * 8500, 3200, maxCut);
+      filter.frequency.setValueAtTime(targetCut, now);
+
+      const amp = context.createGain();
+      const peak = 0.92 * (0.35 + velocity * 0.72);
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.linearRampToValueAtTime(peak, now + 0.003);
+
+      const panner = context.createStereoPanner();
+      panner.pan.value = clamp(((midi - 64) / 48) * 0.28, -0.28, 0.28);
+
+      source.connect(filter);
+      filter.connect(amp);
+      amp.connect(panner);
+      panner.connect(this.input);
+
+      const extra: AudioNode[] = [];
+      const send = context.createGain();
+      send.gain.value = wet && wet > 0 ? wet : 0.18;
+      panner.connect(send);
+      send.connect(this.reverbSend);
+      extra.push(send);
+
+      source.start(now);
+      const maxDur = Math.min(10, sampled.buffer.duration / source.playbackRate.value);
+
+      const voice: Voice = {
+        midi,
+        sources: [source],
+        amp,
+        filter,
+        panner,
+        release: this.preset === "rhodes" ? 0.5 : 0.42,
+        released: false,
+        sustained: false,
+        startedAt: now,
+        cleanup: null,
+        extra,
+      };
+
+      voice.cleanup = window.setTimeout(() => {
+        if (this.voices.get(midi) === voice) this.voices.delete(midi);
+        this.disposeVoice(voice);
+      }, (maxDur + 0.3) * 1000);
+
+      return voice;
+    }
+
+    const preset = PRESETS[this.preset];
     const base = 440 * Math.pow(2, (midi - 69) / 12);
 
     const filter = context.createBiquadFilter();
