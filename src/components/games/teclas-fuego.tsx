@@ -1,14 +1,21 @@
 "use client";
 
-import { Flame, Lock, Music, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { Lock, Music, Play, RotateCcw, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArcadeCrownBar } from "@/components/games/arcade-hud";
 import { useAcademy } from "@/components/providers/academy-provider";
 import {
   countTotalCrowns,
+  crownInfoForScore,
   nearMissMessage,
   tryCompleteDailyChallenge,
 } from "@/lib/arcade-meta";
+import { BeatstarAudioPlayer } from "@/lib/beatstar-audio";
+import {
+  BEATSTAR_TRACKS,
+  type BeatLane,
+  type BeatNote,
+  type BeatTrack,
+} from "@/lib/beatstar-tracks";
 import {
   readBestRecord,
   saveBestRecord,
@@ -19,178 +26,16 @@ import { cn } from "@/lib/utils";
 
 const GAME_ID = "teclas-fuego";
 const LANES = 4;
-const VISIBLE_ROWS = 4.5;
-const HIT_ROW = VISIBLE_ROWS - 0.85; // Glowing strike zone near bottom keys
+const LOOKAHEAD_BEATS = 4.2; // Visible highway length in beats
+const HIT_WINDOW_BEATS = 0.42; // Forgiving window for mobile playability
+const PERFECT_WINDOW_BEATS = 0.18;
 
-type Song = {
-  id: string;
-  title: string;
-  genre: string;
-  crownsRequired: number;
-  baseSpeed: number; // tiles per second
-  accent: string; // primary neon hex
-  accentAlt: string; // overdrive neon hex
-  notes: number[]; // melody MIDI
-  chords: number[][]; // backing chord progression (every 4 notes)
-};
-
-const SONGS: Song[] = [
-  {
-    id: "pop-anthem",
-    title: "Himno Pop",
-    genre: "Pop · 4 Acordes",
-    crownsRequired: 0,
-    baseSpeed: 2.45,
-    accent: "#38BDF8",
-    accentAlt: "#F59E0B",
-    notes: [
-      67, 67, 69, 67, 64, 64, 62, 60,
-      67, 67, 69, 67, 72, 71, 67, 64,
-      69, 69, 72, 71, 69, 67, 64, 62,
-      65, 67, 69, 67, 64, 62, 60, 60,
-    ],
-    chords: [
-      [48, 55, 60], // C
-      [43, 50, 55], // G
-      [45, 52, 57], // Am
-      [41, 48, 53], // F
-    ],
-  },
-  {
-    id: "lofi-night",
-    title: "Lo-Fi Nocturno",
-    genre: "Chill · Groove",
-    crownsRequired: 0,
-    baseSpeed: 2.3,
-    accent: "#A78BFA",
-    accentAlt: "#F472B6",
-    notes: [
-      64, 67, 71, 69, 67, 64, 62, 64,
-      60, 64, 67, 69, 67, 64, 62, 60,
-      62, 65, 69, 72, 71, 69, 67, 64,
-      67, 69, 71, 74, 72, 71, 67, 64,
-    ],
-    chords: [
-      [45, 52, 57, 60], // Am7
-      [41, 48, 53, 57], // Fmaj7
-      [48, 55, 60, 64], // Cmaj7
-      [43, 50, 55, 59], // G6
-    ],
-  },
-  {
-    id: "oda-epic",
-    title: "Oda Épica",
-    genre: "Clásico · Estadio",
-    crownsRequired: 0,
-    baseSpeed: 2.5,
-    accent: "#60A5FA",
-    accentAlt: "#FBBF24",
-    notes: [
-      64, 64, 65, 67, 67, 65, 64, 62,
-      60, 60, 62, 64, 64, 62, 62, 64,
-      64, 64, 65, 67, 67, 65, 64, 62,
-      60, 60, 62, 64, 62, 60, 60, 60,
-    ],
-    chords: [
-      [48, 55, 60], // C
-      [43, 50, 55], // G
-      [45, 52, 57], // Am
-      [43, 50, 55], // G
-    ],
-  },
-  {
-    id: "elisa-remix",
-    title: "Para Elisa Remix",
-    genre: "Neoclásico",
-    crownsRequired: 1,
-    baseSpeed: 2.8,
-    accent: "#F43F5E",
-    accentAlt: "#F59E0B",
-    notes: [
-      76, 75, 76, 75, 76, 71, 74, 72,
-      69, 60, 64, 69, 71, 64, 68, 71,
-      72, 64, 76, 75, 76, 75, 76, 71,
-      74, 72, 69, 60, 64, 69, 71, 64,
-    ],
-    chords: [
-      [45, 52, 57], // Am
-      [40, 47, 52], // E
-      [45, 52, 57], // Am
-      [48, 55, 60], // C
-    ],
-  },
-  {
-    id: "canon-rock",
-    title: "Canon Rock",
-    genre: "Progresivo",
-    crownsRequired: 2,
-    baseSpeed: 2.75,
-    accent: "#22D3EE",
-    accentAlt: "#F97316",
-    notes: [
-      76, 74, 72, 71, 69, 67, 69, 71,
-      72, 76, 79, 76, 74, 71, 74, 79,
-      76, 72, 76, 72, 69, 72, 76, 72,
-      65, 69, 72, 69, 67, 71, 74, 79,
-    ],
-    chords: [
-      [48, 55, 60], // C
-      [43, 50, 55], // G
-      [45, 52, 57], // Am
-      [41, 48, 53], // F
-    ],
-  },
-  {
-    id: "pirata",
-    title: "Aventura Pirata",
-    genre: "Cine · Acción",
-    crownsRequired: 3,
-    baseSpeed: 3.0,
-    accent: "#FB923C",
-    accentAlt: "#FACC15",
-    notes: [
-      62, 65, 67, 67, 67, 69, 70, 70,
-      70, 72, 69, 69, 67, 65, 67, 62,
-      62, 65, 67, 67, 67, 70, 72, 72,
-      72, 74, 70, 70, 69, 67, 69, 62,
-    ],
-    chords: [
-      [38, 45, 50], // Dm
-      [46, 53, 58], // Bb
-      [41, 48, 53], // F
-      [45, 52, 57], // A
-    ],
-  },
-  {
-    id: "magico",
-    title: "Tema Mágico",
-    genre: "Fantasía · Pro",
-    crownsRequired: 5,
-    baseSpeed: 3.15,
-    accent: "#C084FC",
-    accentAlt: "#38BDF8",
-    notes: [
-      64, 69, 72, 71, 69, 76, 74, 71,
-      69, 72, 71, 68, 71, 64, 64, 69,
-      72, 71, 69, 76, 79, 78, 77, 73,
-      77, 76, 75, 63, 72, 69, 64, 69,
-    ],
-    chords: [
-      [45, 52, 57], // Am
-      [40, 47, 52], // E
-      [41, 48, 53], // F
-      [40, 47, 52], // E
-    ],
-  },
-];
-
-type Tile = {
-  id: number;
-  lane: number;
-  midi: number;
-  noteIndex: number;
-  y: number;
+type RuntimeNote = BeatNote & {
+  uid: number;
   hit: boolean;
+  missed: boolean;
+  holding: boolean;
+  holdCompleted: boolean;
 };
 
 type Spark = {
@@ -203,7 +48,7 @@ type Spark = {
   size: number;
 };
 
-type FloatingText = {
+type FloatingJudge = {
   text: string;
   x: number;
   y: number;
@@ -217,14 +62,27 @@ function vibrate(ms: number) {
   }
 }
 
-function laneForNote(midi: number, prevLane: number, prevMidi: number): number {
-  if (midi === prevMidi) return (prevLane + 1) % LANES;
-  if (midi > prevMidi) {
-    const up = Math.min(LANES - 1, prevLane + (midi - prevMidi >= 4 ? 2 : 1));
-    return up === prevLane ? (prevLane + 1) % LANES : up;
-  }
-  const down = Math.max(0, prevLane - (prevMidi - midi >= 4 ? 2 : 1));
-  return down === prevLane ? (prevLane + LANES - 1) % LANES : down;
+/**
+ * Projects a normalized highway coordinate into 3D perspective screen space.
+ * u = 0 at horizon, u = 1 at strike bar, u > 1 past strike bar.
+ */
+function projectPoint(
+  u: number,
+  laneFrac: number, // 0..4
+  w: number,
+  h: number,
+) {
+  const horizonY = h * 0.31;
+  const strikeY = h * 0.835;
+  const clampedU = Math.max(0, u);
+  const p = Math.pow(clampedU, 1.85);
+  const y = horizonY + p * (strikeY - horizonY);
+  const topHalfW = w * 0.185;
+  const botHalfW = w * 0.485;
+  const halfW = topHalfW + p * (botHalfW - topHalfW);
+  const left = w * 0.5 - halfW;
+  const x = left + (laneFrac / LANES) * (halfW * 2);
+  return { x, y, halfW, p };
 }
 
 export function TeclasFuego() {
@@ -233,46 +91,64 @@ export function TeclasFuego() {
   const audioRef = useRef(audio);
   audioRef.current = audio;
 
-  const [songIdx, setSongIdx] = useState(0);
-  const [phase, setPhase] = useState<"ready" | "playing" | "over">("ready");
+  const mp3PlayerRef = useRef<BeatstarAudioPlayer | null>(null);
+  const stageImgRef = useRef<HTMLImageElement | null>(null);
+
+  const [trackIdx, setTrackIdx] = useState(0);
+  const track = BEATSTAR_TRACKS[trackIdx];
+
+  const [phase, setPhase] = useState<"idle" | "loading" | "playing" | "over">("idle");
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [bandTier, setBandTier] = useState<1 | 2 | 3>(1);
+  const [mult, setMult] = useState(1);
+  const [isDrop, setIsDrop] = useState(false);
+  const [clearedSong, setClearedSong] = useState(false);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [best, setBest] = useState<GameRecord | null>(null);
   const [prevBestSnap, setPrevBestSnap] = useState<number | null>(null);
   const [dailyBonus, setDailyBonus] = useState(false);
   const [totalCrowns, setTotalCrowns] = useState(0);
   const [lockHint, setLockHint] = useState<string | null>(null);
-  const [overReason, setOverReason] = useState<"miss" | "wrong">("miss");
 
-  const song = SONGS[songIdx];
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const trackRef = useRef<BeatTrack>(track);
+  trackRef.current = track;
+
   const stateRef = useRef({
-    phase: "ready" as "ready" | "playing" | "over",
-    tiles: [] as Tile[],
+    phase: "idle" as "idle" | "loading" | "playing" | "over",
+    notes: [] as RuntimeNote[],
     sparks: [] as Spark[],
-    floats: [] as FloatingText[],
-    laneGlow: [0, 0, 0, 0],
-    eqBars: Array.from({ length: 16 }, () => 0.12),
-    nextTileId: 1,
-    noteCursor: 0,
-    lastLane: 1,
-    lastMidi: 67,
-    speed: song.baseSpeed,
+    judges: [] as FloatingJudge[],
+    laneFlash: [0, 0, 0, 0],
+    laneHeld: [false, false, false, false],
+    pointerToLane: new Map<number, number>(),
+    songBeat: -2,
+    startPerfMs: 0,
+    usingMp3: false,
     score: 0,
     combo: 0,
     bestCombo: 0,
     hits: 0,
     perfects: 0,
-    lastFrame: 0,
-    shake: 0,
-    wrongLane: -1,
-    wrongTimer: 0,
-    padActive: false,
+    misses: 0,
+    lives: 5,
     beatPulse: 0,
+    lastPulseBeat: -99,
+    shake: 0,
+    lastFrameMs: 0,
+    padActive: false,
   });
+
+  // Preload stadium backdrop image
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const img = new window.Image();
+    img.src = track.stageImage;
+    img.onload = () => {
+      stageImgRef.current = img;
+    };
+  }, [track.stageImage]);
 
   useEffect(() => {
     setBest(readBestRecord(activeStudent?.id, GAME_ID));
@@ -280,102 +156,38 @@ export function TeclasFuego() {
   }, [activeStudent?.id]);
 
   useEffect(() => {
+    mp3PlayerRef.current = new BeatstarAudioPlayer();
     return () => {
+      mp3PlayerRef.current?.stop();
       audioRef.current.engine.stopPad(0.2);
     };
   }, []);
 
-  const spawnTile = useCallback((yPos: number, currentSong: Song) => {
-    const s = stateRef.current;
-    const noteIndex = s.noteCursor;
-    const midi = currentSong.notes[noteIndex % currentSong.notes.length];
-    const lane =
-      noteIndex === 0 ? 1 : laneForNote(midi, s.lastLane, s.lastMidi);
-    s.lastLane = lane;
-    s.lastMidi = midi;
-    s.noteCursor += 1;
-    s.tiles.push({
-      id: s.nextTileId++,
-      lane,
-      midi,
-      noteIndex,
-      y: yPos,
-      hit: false,
-    });
-  }, []);
-
-  const resetBoard = useCallback(
-    (selectedSong: Song) => {
-      audioRef.current.engine.stopPad(0.2);
-      const s = stateRef.current;
-      s.phase = "ready";
-      s.tiles = [];
-      s.sparks = [];
-      s.floats = [];
-      s.laneGlow = [0, 0, 0, 0];
-      s.eqBars = Array.from({ length: 16 }, () => 0.12);
-      s.nextTileId = 1;
-      s.noteCursor = 0;
-      s.lastLane = 1;
-      s.lastMidi = selectedSong.notes[0];
-      s.speed = selectedSong.baseSpeed;
-      s.score = 0;
-      s.combo = 0;
-      s.bestCombo = 0;
-      s.hits = 0;
-      s.perfects = 0;
-      s.lastFrame = 0;
-      s.shake = 0;
-      s.wrongLane = -1;
-      s.wrongTimer = 0;
-      s.padActive = false;
-      s.beatPulse = 0;
-
-      for (let row = 0; row < 6; row += 1) {
-        spawnTile(HIT_ROW - 0.5 - row, selectedSong);
-      }
-
-      setPhase("ready");
-      setScore(0);
-      setCombo(0);
-      setBandTier(1);
-      setIsNewRecord(false);
-      setDailyBonus(false);
-      setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
-    },
-    [activeStudent?.id, spawnTile],
-  );
-
-  useEffect(() => {
-    resetBoard(song);
-  }, [song, resetBoard]);
-
-  const endGame = useCallback(
-    (reason: "miss" | "wrong") => {
+  const finishRun = useCallback(
+    (completed: boolean) => {
       const s = stateRef.current;
       if (s.phase === "over") return;
       s.phase = "over";
-      s.shake = 14;
       s.padActive = false;
-      vibrate(50);
+      mp3PlayerRef.current?.stop();
       audioRef.current.engine.stopPad(0.25);
-      audioRef.current.playPercussion("kick");
-      setOverReason(reason);
       setPhase("over");
+      setClearedSong(completed);
+      vibrate(completed ? 30 : 60);
 
       const finalScore = s.score;
-      const accuracy = Math.min(100, Math.max(58, 66 + Math.round(s.hits * 0.7)));
-      const prevBest = readBestRecord(activeStudent?.id, GAME_ID);
-      setPrevBestSnap(prevBest?.score ?? null);
-      const beatRecord =
-        finalScore > 0 && (!prevBest || finalScore > prevBest.score);
-      setIsNewRecord(beatRecord);
+      const total = Math.max(1, s.hits + s.misses);
+      const accuracy = Math.round((s.hits / total) * 100);
+      const prev = readBestRecord(activeStudent?.id, GAME_ID);
+      setPrevBestSnap(prev?.score ?? null);
+      const beatRec = finalScore > 0 && (!prev || finalScore > prev.score);
+      setIsNewRecord(beatRec);
 
       if (finalScore > 0) {
         const saved = saveBestRecord(activeStudent?.id, GAME_ID, {
           score: finalScore,
           accuracy,
-          maxBpm: Math.round(s.speed * 40),
+          maxBpm: trackRef.current.bpm,
           links: s.bestCombo,
         });
         if (saved) setBest(saved);
@@ -386,196 +198,345 @@ export function TeclasFuego() {
           finalScore,
         );
         setDailyBonus(Boolean(daily));
-        const baseXp = Math.max(12, Math.min(120, Math.round(s.hits * 1.7)));
+        const baseXp = Math.max(15, Math.min(120, Math.round(s.hits * 2)));
         void recordGameResult({
           skill: "melody",
           accuracy,
           xp: baseXp + (daily ? daily.xpBonus : 0),
           detail: daily
-            ? `Teclas de Fuego · ${song.title} (+Reto Diario)`
-            : `Teclas de Fuego · ${song.title}`,
+            ? `Teclas de Fuego · ${trackRef.current.title} (+Reto Diario)`
+            : `Teclas de Fuego · ${trackRef.current.title}`,
         });
       }
     },
-    [activeStudent?.id, recordGameResult, song.title],
+    [activeStudent?.id, recordGameResult],
   );
 
-  const handleLaneTap = useCallback(
-    (lane: number) => {
-      const s = stateRef.current;
-      if (s.phase === "over") return;
-      audioRef.current.unlock();
-      s.laneGlow[lane] = 1;
+  const startRun = useCallback(async () => {
+    const t = trackRef.current;
+    audioRef.current.unlock();
+    audioRef.current.engine.stopPad(0.15);
+    mp3PlayerRef.current?.stop();
 
-      let target: Tile | null = null;
-      for (const tile of s.tiles) {
-        if (!tile.hit && (!target || tile.y > target.y)) {
-          target = tile;
+    setPhase("loading");
+    setLockHint(null);
+
+    let usingMp3 = false;
+    if (t.audioUrl && mp3PlayerRef.current) {
+      usingMp3 = await mp3PlayerRef.current.load(t.audioUrl, t.leadAudioUrl);
+    }
+
+    const s = stateRef.current;
+    s.notes = t.notes.map((n, idx) => ({
+      ...n,
+      uid: idx + 1,
+      hit: false,
+      missed: false,
+      holding: false,
+      holdCompleted: false,
+    }));
+    s.sparks = [];
+    s.judges = [];
+    s.laneFlash = [0, 0, 0, 0];
+    s.laneHeld = [false, false, false, false];
+    s.pointerToLane.clear();
+    s.score = 0;
+    s.combo = 0;
+    s.bestCombo = 0;
+    s.hits = 0;
+    s.perfects = 0;
+    s.misses = 0;
+    s.lives = 5;
+    s.beatPulse = 0;
+    s.lastPulseBeat = -99;
+    s.shake = 0;
+    s.padActive = false;
+    s.usingMp3 = usingMp3;
+
+    if (usingMp3 && mp3PlayerRef.current) {
+      mp3PlayerRef.current.start(t.offsetSeconds ?? 0);
+      s.songBeat = 0;
+    } else {
+      // 2-beat lead-in so first notes glide smoothly down the 3D highway
+      s.songBeat = -2;
+    }
+    s.startPerfMs = performance.now();
+    s.lastFrameMs = performance.now();
+    s.phase = "playing";
+
+    setPhase("playing");
+    setScore(0);
+    setCombo(0);
+    setMult(1);
+    setIsDrop(false);
+    setClearedSong(false);
+    setIsNewRecord(false);
+    setDailyBonus(false);
+    setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
+  }, [activeStudent?.id]);
+
+  // Reset to idle when switching tracks
+  useEffect(() => {
+    mp3PlayerRef.current?.stop();
+    audioRef.current.engine.stopPad(0.15);
+    stateRef.current.phase = "idle";
+    setPhase("idle");
+    setScore(0);
+    setCombo(0);
+    setMult(1);
+    setIsDrop(false);
+  }, [trackIdx]);
+
+  const spawnBurst = useCallback(
+    (lane: number, text: string, color: string, intense: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const pt = projectPoint(1, lane + 0.5, w, h);
+      const s = stateRef.current;
+      const count = intense ? 18 : 10;
+      for (let i = 0; i < count; i += 1) {
+        const angle = -Math.PI * (0.1 + Math.random() * 0.8);
+        const speed = 110 + Math.random() * (intense ? 240 : 150);
+        s.sparks.push({
+          x: pt.x + (Math.random() - 0.5) * 18,
+          y: pt.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          life: 1,
+          color: i % 3 === 0 ? "#FFFFFF" : color,
+          size: 2 + Math.random() * 3,
+        });
+      }
+      s.judges.push({
+        text,
+        x: pt.x,
+        y: pt.y - 34,
+        life: 1,
+        color,
+      });
+    },
+    [],
+  );
+
+  const pressLane = useCallback(
+    (lane: BeatLane) => {
+      const s = stateRef.current;
+      if (s.phase !== "playing") return;
+      audioRef.current.unlock();
+      s.laneFlash[lane] = 1;
+      s.laneHeld[lane] = true;
+
+      // Find closest unhit note on this lane within hit window
+      let candidate: RuntimeNote | null = null;
+      let bestDiff = Number.POSITIVE_INFINITY;
+      for (const n of s.notes) {
+        if (n.hit || n.missed || n.lane !== lane) continue;
+        const diff = Math.abs(n.beat - s.songBeat);
+        if (diff <= HIT_WINDOW_BEATS && diff < bestDiff) {
+          candidate = n;
+          bestDiff = diff;
         }
       }
-      if (!target) return;
 
-      if (target.lane !== lane) {
-        if (s.phase === "ready") return;
-        s.wrongLane = lane;
-        s.wrongTimer = 0.4;
-        endGame("wrong");
+      if (!candidate) {
+        // Stray tap breaks combo gently without instant death
+        if (s.combo > 0) {
+          s.combo = 0;
+          setCombo(0);
+          setMult(1);
+          mp3PlayerRef.current?.triggerMissDuck();
+          spawnBurst(lane, "FUERA", "#FB7185", false);
+        }
         return;
       }
 
-      if (s.phase === "ready") {
-        s.phase = "playing";
-        s.lastFrame = performance.now();
-        setPhase("playing");
+      candidate.hit = true;
+      if (candidate.duration && candidate.duration > 0) {
+        candidate.holding = true;
       }
 
-      target.hit = true;
+      const isPerfect = bestDiff <= PERFECT_WINDOW_BEATS;
       s.hits += 1;
+      if (isPerfect) s.perfects += 1;
       s.combo += 1;
       s.bestCombo = Math.max(s.bestCombo, s.combo);
       s.beatPulse = 1;
 
-      // Hit timing accuracy relative to glowing strike line
-      const distFromStrike = Math.abs(target.y + 0.5 - HIT_ROW);
-      const isPerfect = distFromStrike < 0.45;
-      if (isPerfect) s.perfects += 1;
-
-      // Live backing band synced to player's melody!
-      const chordIdx = Math.floor(target.noteIndex / 4) % song.chords.length;
-      const chord = song.chords[chordIdx];
-      const beatInBar = target.noteIndex % 4;
-
-      // 1. Lead melody note (Salamander Grand Piano)
-      audioRef.current.playNote(target.midi, 0.72, isPerfect ? 0.92 : 0.82);
-
-      // 2. Warm bass & backing chord on beat 1 (and beat 3 at higher energy)
-      if (beatInBar === 0) {
-        audioRef.current.playNote(chord[0], 1.15, 0.62);
-        if (s.combo >= 6 && chord[1]) {
-          audioRef.current.playNote(chord[1], 0.9, 0.42);
-        }
-      } else if (beatInBar === 2 && s.combo >= 10 && chord[2]) {
-        audioRef.current.playNote(chord[2], 0.7, 0.36);
-      }
-
-      // 3. Dynamic Drum Groove unlocks as combo climbs
-      if (beatInBar === 0) {
-        audioRef.current.playPercussion("kick", { accent: true });
-      } else if (beatInBar === 2 && s.combo >= 8) {
-        audioRef.current.playPercussion("snare");
-      } else if (s.combo >= 14) {
-        audioRef.current.playPercussion("hat");
-      }
-
-      // 4. Overdrive harmonic string pad at 20+ streak
-      const nextTier: 1 | 2 | 3 =
-        s.combo >= 20 ? 3 : s.combo >= 8 ? 2 : 1;
-      setBandTier(nextTier);
-      if (nextTier === 3 && (!s.padActive || beatInBar === 0)) {
-        s.padActive = true;
-        audioRef.current.engine.startPad(chord, { volume: 0.045, fade: 0.5 });
-      }
-
-      // Smooth speed ramp every full phrase
-      const loops = Math.floor(s.hits / song.notes.length);
-      s.speed = Math.min(song.baseSpeed + 1.85, song.baseSpeed + loops * 0.28 + s.hits * 0.008);
-
-      const mult = nextTier === 3 ? 3 : nextTier === 2 ? 2 : 1;
-      const pts = (isPerfect ? 18 : 12) * mult;
+      const nextMult =
+        s.combo >= 24 ? 4 : s.combo >= 14 ? 3 : s.combo >= 6 ? 2 : 1;
+      const pts = (isPerfect ? 30 : 18) * nextMult;
       s.score += pts;
-
-      // Kick equalizer bars
-      for (let i = 0; i < s.eqBars.length; i += 1) {
-        const energy = nextTier === 3 ? 0.95 : nextTier === 2 ? 0.72 : 0.48;
-        s.eqBars[i] = Math.max(s.eqBars[i], 0.25 + Math.random() * energy);
-      }
 
       setScore(s.score);
       setCombo(s.combo);
+      setMult(nextMult);
       vibrate(isPerfect ? 12 : 7);
 
-      // Burst sparks + floating judgment
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        const laneW = w / LANES;
-        const cx = lane * laneW + laneW / 2;
-        const cy = Math.min(h - 76, (target.y + 0.5) * (h / VISIBLE_ROWS));
-        const sparkColor = nextTier === 3 ? song.accentAlt : song.accent;
-
-        for (let i = 0; i < (isPerfect ? 16 : 9); i += 1) {
-          const angle = (Math.PI * 2 * i) / (isPerfect ? 16 : 9) + Math.random() * 0.3;
-          const spd = 90 + Math.random() * 190;
-          s.sparks.push({
-            x: cx,
-            y: cy,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd - 65,
-            life: 1,
-            color: i % 3 === 0 ? "#FFFFFF" : sparkColor,
-            size: 2.2 + Math.random() * 3.2,
-          });
+      if (s.usingMp3) {
+        mp3PlayerRef.current?.triggerHitRestore();
+      } else {
+        // Built-in studio Grand Piano + dynamic backing band
+        const t = trackRef.current;
+        const noteDur = candidate.duration
+          ? Math.min(2.2, (candidate.duration * 60) / t.bpm)
+          : 0.65;
+        if (candidate.midi) {
+          audioRef.current.playNote(
+            candidate.midi,
+            noteDur,
+            isPerfect ? 0.92 : 0.82,
+          );
         }
-
-        s.floats.push({
-          text: isPerfect ? `PERFECTO +${pts}` : `GENIAL +${pts}`,
-          x: cx,
-          y: cy - 18,
-          life: 1,
-          color: isPerfect ? "#FDE047" : "#7DD3FC",
-        });
+        const barIdx = Math.max(0, Math.floor(candidate.beat / 4));
+        const chord = t.fallbackChords[barIdx % t.fallbackChords.length];
+        if (candidate.beat % 4 < 0.25) {
+          audioRef.current.playNote(chord[0], 1.1, 0.62);
+          audioRef.current.playPercussion("kick", { accent: true });
+        } else if (s.combo >= 8 && Math.abs((candidate.beat % 4) - 2) < 0.25) {
+          audioRef.current.playPercussion("snare");
+        }
+        if (s.combo >= 18 && (!s.padActive || candidate.beat % 4 < 0.25)) {
+          s.padActive = true;
+          audioRef.current.engine.startPad(chord, { volume: 0.04, fade: 0.5 });
+        }
       }
+
+      spawnBurst(
+        lane,
+        isPerfect ? "PERFECTO" : "BIEN",
+        isPerfect ? "#FDE047" : "#93C5FD",
+        isPerfect,
+      );
     },
-    [endGame, song],
+    [spawnBurst],
   );
 
-  // Desktop keyboard support: D, F, J, K
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      const map: Record<string, number> = { d: 0, f: 1, j: 2, k: 3 };
-      const lane = map[e.key.toLowerCase()];
-      if (lane !== undefined) handleLaneTap(lane);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handleLaneTap]);
+  const releaseLane = useCallback((lane: BeatLane) => {
+    const s = stateRef.current;
+    s.laneHeld[lane] = false;
+    for (const n of s.notes) {
+      if (n.holding && n.lane === lane) {
+        n.holding = false;
+        n.holdCompleted = true;
+      }
+    }
+  }, []);
 
-  // 60fps pro stage loop
+  // Keyboard controls: D F J K
   useEffect(() => {
-    const loop = (now: number) => {
+    const map: Record<string, BeatLane> = { d: 0, f: 1, j: 2, k: 3 };
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const lane = map[e.key.toLowerCase()];
+      if (lane !== undefined) pressLane(lane);
+    };
+    const up = (e: KeyboardEvent) => {
+      const lane = map[e.key.toLowerCase()];
+      if (lane !== undefined) releaseLane(lane);
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [pressLane, releaseLane]);
+
+  // 60fps 3D Perspective Stage Loop
+  useEffect(() => {
+    const loop = (nowMs: number) => {
       const s = stateRef.current;
-      const dt = s.lastFrame ? Math.min(0.05, (now - s.lastFrame) / 1000) : 0.016;
-      s.lastFrame = now;
+      const t = trackRef.current;
+      const dt = s.lastFrameMs
+        ? Math.min(0.05, (nowMs - s.lastFrameMs) / 1000)
+        : 0.016;
+      s.lastFrameMs = nowMs;
 
       if (s.phase === "playing") {
-        for (const tile of s.tiles) {
-          tile.y += s.speed * dt;
+        const bps = t.bpm / 60;
+        if (s.usingMp3 && mp3PlayerRef.current) {
+          s.songBeat = mp3PlayerRef.current.getSongTime() * bps;
+        } else {
+          s.songBeat = -2 + ((nowMs - s.startPerfMs) / 1000) * bps;
         }
-        for (const tile of s.tiles) {
-          if (!tile.hit && tile.y >= VISIBLE_ROWS - 0.1) {
-            endGame("miss");
-            break;
+
+        // Stadium beat pulse every quarter note
+        const wholeBeat = Math.floor(s.songBeat);
+        if (wholeBeat > s.lastPulseBeat && wholeBeat >= 0) {
+          s.lastPulseBeat = wholeBeat;
+          s.beatPulse = Math.max(s.beatPulse, 0.72);
+        }
+
+        const inDrop = s.songBeat >= t.dropBeat;
+        setIsDrop((prev) => (prev !== inDrop ? inDrop : prev));
+
+        // Process active Hold Notes & missed notes
+        for (const n of s.notes) {
+          if (n.holding && n.duration) {
+            const endBeat = n.beat + n.duration;
+            if (s.songBeat >= endBeat) {
+              n.holding = false;
+              n.holdCompleted = true;
+              s.score += 40;
+              setScore(s.score);
+              spawnBurst(n.lane, "HOLD +40", "#FDE047", true);
+            } else if (s.laneHeld[n.lane]) {
+              // Continuous golden sparks while holding
+              if (Math.random() < 0.45 && canvasRef.current) {
+                const pt = projectPoint(
+                  1,
+                  n.lane + 0.5,
+                  canvasRef.current.clientWidth,
+                  canvasRef.current.clientHeight,
+                );
+                s.sparks.push({
+                  x: pt.x + (Math.random() - 0.5) * 16,
+                  y: pt.y,
+                  vx: (Math.random() - 0.5) * 90,
+                  vy: -80 - Math.random() * 110,
+                  life: 0.7,
+                  color: "#FDE047",
+                  size: 2.5,
+                });
+              }
+            }
+          }
+
+          if (!n.hit && !n.missed && s.songBeat - n.beat > HIT_WINDOW_BEATS) {
+            n.missed = true;
+            s.misses += 1;
+            s.combo = 0;
+            s.lives -= 1;
+            s.shake = 12;
+            setCombo(0);
+            setMult(1);
+            if (s.padActive) {
+              s.padActive = false;
+              audioRef.current.engine.stopPad(0.25);
+            }
+            mp3PlayerRef.current?.triggerMissDuck();
+            spawnBurst(n.lane, "FALLO", "#FB7185", false);
+            vibrate(40);
+            if (s.lives <= 0) {
+              finishRun(false);
+              break;
+            }
           }
         }
-        s.tiles = s.tiles.filter((t) => t.y < VISIBLE_ROWS + 1);
-        let topY = VISIBLE_ROWS;
-        for (const t of s.tiles) topY = Math.min(topY, t.y);
-        while (topY > -1.2) {
-          topY -= 1;
-          spawnTile(topY, song);
+
+        // Song finished cleanly!
+        if (s.phase === "playing" && s.songBeat >= t.totalBeats + 1.5) {
+          finishRun(true);
         }
       }
 
-      if (s.shake > 0) s.shake = Math.max(0, s.shake - dt * 42);
-      if (s.wrongTimer > 0) s.wrongTimer = Math.max(0, s.wrongTimer - dt);
-      if (s.beatPulse > 0) s.beatPulse = Math.max(0, s.beatPulse - dt * 4.2);
+      if (s.beatPulse > 0) s.beatPulse = Math.max(0, s.beatPulse - dt * 3.8);
+      if (s.shake > 0) s.shake = Math.max(0, s.shake - dt * 38);
       for (let i = 0; i < LANES; i += 1) {
-        s.laneGlow[i] = Math.max(0, s.laneGlow[i] - dt * 5.2);
-      }
-      for (let i = 0; i < s.eqBars.length; i += 1) {
-        s.eqBars[i] = Math.max(0.08, s.eqBars[i] - dt * 1.9);
+        const floor = s.laneHeld[i] ? 0.55 : 0;
+        s.laneFlash[i] = Math.max(floor, s.laneFlash[i] - dt * 4.8);
       }
 
       const canvas = canvasRef.current;
@@ -583,7 +544,10 @@ export function TeclasFuego() {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
-        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        if (
+          canvas.width !== Math.round(w * dpr) ||
+          canvas.height !== Math.round(h * dpr)
+        ) {
           canvas.width = Math.round(w * dpr);
           canvas.height = Math.round(h * dpr);
         }
@@ -598,143 +562,277 @@ export function TeclasFuego() {
             );
           }
 
-          const isOverdrive = s.combo >= 20;
-          const isGroove = s.combo >= 8;
-          const primary = isOverdrive ? song.accentAlt : song.accent;
+          const inDrop = s.phase === "playing" && s.songBeat >= t.dropBeat;
 
-          // Deep stage background with beat pulse
-          const bg = ctx.createLinearGradient(0, 0, 0, h);
-          bg.addColorStop(0, isOverdrive ? "#1A0F2E" : "#070C18");
-          bg.addColorStop(0.65, isOverdrive ? "#241432" : "#0C152B");
-          bg.addColorStop(1, "#050912");
-          ctx.fillStyle = bg;
+          // 1. Deep obsidian backdrop
+          ctx.fillStyle = "#06080D";
           ctx.fillRect(0, 0, w, h);
 
-          // Ambient radial stage glow
-          const glowR = w * (0.55 + s.beatPulse * 0.14);
-          const rad = ctx.createRadialGradient(w / 2, h * 0.78, 10, w / 2, h * 0.78, glowR);
-          rad.addColorStop(0, isOverdrive ? "rgba(251,191,36,0.22)" : isGroove ? "rgba(56,189,248,0.18)" : "rgba(56,189,248,0.09)");
-          rad.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = rad;
-          ctx.fillRect(0, 0, w, h);
-
-          // 16-bar live background equalizer
-          const eqW = w / s.eqBars.length;
-          for (let i = 0; i < s.eqBars.length; i += 1) {
-            const barH = s.eqBars[i] * h * 0.34;
-            ctx.fillStyle = isOverdrive
-              ? "rgba(251,191,36,0.14)"
-              : "rgba(56,189,248,0.11)";
-            ctx.fillRect(i * eqW + 3, h - 72 - barH, eqW - 6, barH);
+          // 2. Stadium concert stage horizon image with subtle beat zoom
+          const stageImg = stageImgRef.current;
+          const stageH = h * 0.42;
+          if (stageImg) {
+            const zoom = 1.03 + s.beatPulse * (inDrop ? 0.045 : 0.02);
+            const drawW = w * zoom;
+            const drawH = stageH * zoom;
+            ctx.save();
+            ctx.globalAlpha = inDrop ? 0.96 : 0.78 + s.beatPulse * 0.14;
+            ctx.drawImage(
+              stageImg,
+              (w - drawW) / 2,
+              (stageH - drawH) / 2 - 4,
+              drawW,
+              drawH,
+            );
+            ctx.restore();
           }
 
-          const laneW = w / LANES;
-          const rowH = h / VISIBLE_ROWS;
-          const strikeY = HIT_ROW * rowH;
+          // Smooth obsidian vignette blending stage into 3D highway
+          const fade = ctx.createLinearGradient(0, h * 0.18, 0, h * 0.44);
+          fade.addColorStop(0, "rgba(6,8,13,0)");
+          fade.addColorStop(0.75, "rgba(6,8,13,0.88)");
+          fade.addColorStop(1, "#06080D");
+          ctx.fillStyle = fade;
+          ctx.fillRect(0, h * 0.18, w, h * 0.3);
 
-          // Lane light beams on tap
-          for (let i = 0; i < LANES; i += 1) {
-            if (s.laneGlow[i] > 0.01) {
-              const beam = ctx.createLinearGradient(0, strikeY, 0, 0);
-              beam.addColorStop(0, isOverdrive ? `rgba(251,191,36,${s.laneGlow[i] * 0.35})` : `rgba(56,189,248,${s.laneGlow[i] * 0.34})`);
-              beam.addColorStop(1, "rgba(0,0,0,0)");
-              ctx.fillStyle = beam;
-              ctx.fillRect(i * laneW, 0, laneW, strikeY);
-            }
-          }
+          // 3. 3D Perspective Highway Trapezoid
+          const tl = projectPoint(0, 0, w, h);
+          const tr = projectPoint(0, LANES, w, h);
+          const bl = projectPoint(1.16, 0, w, h);
+          const br = projectPoint(1.16, LANES, w, h);
 
-          // Lane dividers
-          ctx.strokeStyle = "rgba(255,255,255,0.08)";
+          const deckGrad = ctx.createLinearGradient(0, tl.y, 0, h);
+          deckGrad.addColorStop(0, "#10141F");
+          deckGrad.addColorStop(0.55, "#111622");
+          deckGrad.addColorStop(1, "#0A0D14");
+          ctx.fillStyle = deckGrad;
+          ctx.beginPath();
+          ctx.moveTo(tl.x, tl.y);
+          ctx.lineTo(tr.x, tr.y);
+          ctx.lineTo(br.x, br.y);
+          ctx.lineTo(bl.x, bl.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Horizontal scrolling beat lines in 3D perspective
+          const firstGridBeat = Math.floor(s.songBeat);
+          ctx.strokeStyle = inDrop
+            ? "rgba(251,191,36,0.16)"
+            : "rgba(255,255,255,0.08)";
           ctx.lineWidth = 1;
-          for (let i = 1; i < LANES; i += 1) {
+          for (let b = firstGridBeat; b <= firstGridBeat + LOOKAHEAD_BEATS + 1; b += 1) {
+            const u = 1 - (b - s.songBeat) / LOOKAHEAD_BEATS;
+            if (u < 0 || u > 1.14) continue;
+            const gl = projectPoint(u, 0, w, h);
+            const gr = projectPoint(u, LANES, w, h);
             ctx.beginPath();
-            ctx.moveTo(i * laneW, 0);
-            ctx.lineTo(i * laneW, h);
+            ctx.moveTo(gl.x, gl.y);
+            ctx.lineTo(gr.x, gr.y);
             ctx.stroke();
           }
 
-          // Wrong lane flash
-          if (s.wrongTimer > 0 && s.wrongLane >= 0) {
-            ctx.fillStyle = `rgba(244,63,94,${s.wrongTimer * 0.9})`;
-            ctx.fillRect(s.wrongLane * laneW, 0, laneW, h);
-          }
-
-          // Glowing horizontal strike line
-          ctx.strokeStyle = primary;
-          ctx.lineWidth = 2.5 + s.beatPulse * 2;
-          ctx.globalAlpha = 0.72;
-          ctx.beginPath();
-          ctx.moveTo(0, strikeY);
-          ctx.lineTo(w, strikeY);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-
-          // Falling neon tiles
-          for (const tile of s.tiles) {
-            if (tile.hit) continue;
-            const pad = 7;
-            const x = tile.lane * laneW + pad;
-            const y = tile.y * rowH + 4;
-            const tw = laneW - pad * 2;
-            const th = rowH - 10;
-
-            const grad = ctx.createLinearGradient(x, y, x, y + th);
-            if (isOverdrive) {
-              grad.addColorStop(0, "#FEF08A");
-              grad.addColorStop(0.35, song.accentAlt);
-              grad.addColorStop(1, "#EA580C");
-            } else {
-              grad.addColorStop(0, "#E0F2FE");
-              grad.addColorStop(0.28, primary);
-              grad.addColorStop(1, "#1D4ED8");
-            }
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.roundRect(x, y, tw, th, 14);
-            ctx.fill();
-
-            // Specular highlight
-            ctx.fillStyle = "rgba(255,255,255,0.3)";
-            ctx.beginPath();
-            ctx.roundRect(x + 5, y + 4, tw - 10, th * 0.2, 8);
-            ctx.fill();
-
-            if (s.phase === "ready" && tile.id === 1) {
-              ctx.fillStyle = "#050912";
-              ctx.font = "800 13px system-ui, sans-serif";
-              ctx.textAlign = "center";
-              ctx.fillText("TOCA AQUÍ", x + tw / 2, y + th / 2 + 5);
-            }
-          }
-
-          // Bottom tactile piano-key dock
-          const keyLabels = ["D", "F", "J", "K"];
+          // Active lane glow beams in perspective
           for (let i = 0; i < LANES; i += 1) {
-            const kx = i * laneW + 4;
-            const kw = laneW - 8;
-            const kh = h - strikeY - 6;
-            const pressed = s.laneGlow[i];
-            ctx.fillStyle =
-              pressed > 0.08
-                ? primary
-                : "rgba(255,255,255,0.07)";
-            ctx.beginPath();
-            ctx.roundRect(kx, strikeY + 4 + pressed * 4, kw, kh - pressed * 4, 12);
-            ctx.fill();
-
-            ctx.fillStyle =
-              pressed > 0.08 ? "#050912" : "rgba(255,255,255,0.35)";
-            ctx.font = "700 11px system-ui, sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText(keyLabels[i], kx + kw / 2, strikeY + kh * 0.6);
+            if (s.laneFlash[i] > 0.02) {
+              const ltl = projectPoint(0.25, i, w, h);
+              const ltr = projectPoint(0.25, i + 1, w, h);
+              const lbl = projectPoint(1, i, w, h);
+              const lbr = projectPoint(1, i + 1, w, h);
+              const beam = ctx.createLinearGradient(0, lbl.y, 0, ltl.y);
+              beam.addColorStop(
+                0,
+                `rgba(253,224,71,${s.laneFlash[i] * 0.34})`,
+              );
+              beam.addColorStop(1, "rgba(253,224,71,0)");
+              ctx.fillStyle = beam;
+              ctx.beginPath();
+              ctx.moveTo(ltl.x, ltl.y);
+              ctx.lineTo(ltr.x, ltr.y);
+              ctx.lineTo(lbr.x, lbr.y);
+              ctx.lineTo(lbl.x, lbl.y);
+              ctx.closePath();
+              ctx.fill();
+            }
           }
 
-          // Sparks
+          // Thin brushed silver lane dividers
+          ctx.strokeStyle = "rgba(226,232,240,0.22)";
+          ctx.lineWidth = 1.25;
+          for (let i = 1; i < LANES; i += 1) {
+            const topP = projectPoint(0, i, w, h);
+            const botP = projectPoint(1.16, i, w, h);
+            ctx.beginPath();
+            ctx.moveTo(topP.x, topP.y);
+            ctx.lineTo(botP.x, botP.y);
+            ctx.stroke();
+          }
+
+          // Sculpted metallic side rails
+          const railGrad = ctx.createLinearGradient(0, tl.y, 0, h);
+          railGrad.addColorStop(0, "rgba(148,163,184,0.35)");
+          railGrad.addColorStop(0.5, "rgba(226,232,240,0.85)");
+          railGrad.addColorStop(1, "rgba(100,116,139,0.5)");
+          ctx.strokeStyle = railGrad;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(tl.x, tl.y);
+          ctx.lineTo(bl.x, bl.y);
+          ctx.moveTo(tr.x, tr.y);
+          ctx.lineTo(br.x, br.y);
+          ctx.stroke();
+
+          // 4. Sculpted Glass-and-Metal Strike Bar (at u = 1)
+          const sbTopL = projectPoint(0.955, 0, w, h);
+          const sbTopR = projectPoint(0.955, LANES, w, h);
+          const sbBotL = projectPoint(1.055, 0, w, h);
+          const sbBotR = projectPoint(1.055, LANES, w, h);
+
+          ctx.fillStyle = "rgba(255,255,255,0.08)";
+          ctx.beginPath();
+          ctx.moveTo(sbTopL.x, sbTopL.y);
+          ctx.lineTo(sbTopR.x, sbTopR.y);
+          ctx.lineTo(sbBotR.x, sbBotR.y);
+          ctx.lineTo(sbBotL.x, sbBotL.y);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = inDrop
+            ? "rgba(253,224,71,0.75)"
+            : "rgba(226,232,240,0.55)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Individual strike pads
+          for (let i = 0; i < LANES; i += 1) {
+            const ptl = projectPoint(0.962, i + 0.08, w, h);
+            const ptr = projectPoint(0.962, i + 0.92, w, h);
+            const pbl = projectPoint(1.048, i + 0.08, w, h);
+            const pbr = projectPoint(1.048, i + 0.92, w, h);
+            const flash = s.laneFlash[i];
+            ctx.fillStyle =
+              flash > 0.1
+                ? `rgba(254,240,138,${0.35 + flash * 0.55})`
+                : "rgba(255,255,255,0.1)";
+            ctx.beginPath();
+            ctx.moveTo(ptl.x, ptl.y);
+            ctx.lineTo(ptr.x, ptr.y);
+            ctx.lineTo(pbr.x, pbr.y);
+            ctx.lineTo(pbl.x, pbl.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle =
+              flash > 0.1 ? "#FEF08A" : "rgba(255,255,255,0.28)";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          // 5. Render 3D Notes (Hold Ribbons first, then Sculpted 3D Keycaps)
+          if (s.phase === "playing") {
+            for (const n of s.notes) {
+              if (n.missed || n.holdCompleted) continue;
+              if (n.hit && !n.holding) continue;
+
+              const headBeat = n.holding ? Math.max(n.beat, s.songBeat) : n.beat;
+              const uHead = 1 - (headBeat - s.songBeat) / LOOKAHEAD_BEATS;
+              if (uHead < -0.05 && !n.duration) continue;
+
+              // Draw Golden Hold Ribbon
+              if (n.duration && n.duration > 0) {
+                const tailBeat = n.beat + n.duration;
+                const uTail = 1 - (tailBeat - s.songBeat) / LOOKAHEAD_BEATS;
+                const drawHead = Math.min(1.02, Math.max(0, uHead));
+                const drawTail = Math.max(0, Math.min(1.02, uTail));
+                if (drawHead > drawTail && drawHead > 0) {
+                  const rtl = projectPoint(drawTail, n.lane + 0.24, w, h);
+                  const rtr = projectPoint(drawTail, n.lane + 0.76, w, h);
+                  const rbl = projectPoint(drawHead, n.lane + 0.24, w, h);
+                  const rbr = projectPoint(drawHead, n.lane + 0.76, w, h);
+                  const ribGrad = ctx.createLinearGradient(0, rtl.y, 0, rbl.y);
+                  ribGrad.addColorStop(0, "rgba(253,224,71,0.28)");
+                  ribGrad.addColorStop(0.5, "rgba(245,158,11,0.72)");
+                  ribGrad.addColorStop(1, "rgba(254,240,138,0.92)");
+                  ctx.fillStyle = ribGrad;
+                  ctx.beginPath();
+                  ctx.moveTo(rtl.x, rtl.y);
+                  ctx.lineTo(rtr.x, rtr.y);
+                  ctx.lineTo(rbr.x, rbr.y);
+                  ctx.lineTo(rbl.x, rbl.y);
+                  ctx.closePath();
+                  ctx.fill();
+
+                  // Tail cap
+                  if (uTail > 0 && uTail < 1.05) {
+                    const tcL = projectPoint(uTail, n.lane + 0.18, w, h);
+                    const tcR = projectPoint(uTail, n.lane + 0.82, w, h);
+                    ctx.strokeStyle = "#FEF08A";
+                    ctx.lineWidth = Math.max(2, 5 * tcL.p);
+                    ctx.beginPath();
+                    ctx.moveTo(tcL.x, tcL.y);
+                    ctx.lineTo(tcR.x, tcR.y);
+                    ctx.stroke();
+                  }
+                }
+              }
+
+              // Draw Sculpted 3D Head Keycap
+              if (uHead >= 0 && uHead <= 1.12) {
+                const isHold = Boolean(n.duration && n.duration > 0);
+                const thick = 0.055;
+                const uBack = Math.max(0, uHead - thick);
+                const uFront = Math.min(1.16, uHead + thick * 0.55);
+
+                const tlN = projectPoint(uBack, n.lane + 0.1, w, h);
+                const trN = projectPoint(uBack, n.lane + 0.9, w, h);
+                const blN = projectPoint(uFront, n.lane + 0.1, w, h);
+                const brN = projectPoint(uFront, n.lane + 0.9, w, h);
+                const depthH = Math.max(3, 11 * tlN.p);
+
+                // Metallic 3D skirt (thickness)
+                ctx.fillStyle = isHold ? "#B45309" : "#64748B";
+                ctx.beginPath();
+                ctx.moveTo(blN.x, blN.y);
+                ctx.lineTo(brN.x, brN.y);
+                ctx.lineTo(brN.x, brN.y + depthH);
+                ctx.lineTo(blN.x, blN.y + depthH);
+                ctx.closePath();
+                ctx.fill();
+
+                // Outer silver / gold bezel
+                ctx.fillStyle = isHold ? "#FDE68A" : "#E2E8F0";
+                ctx.beginPath();
+                ctx.moveTo(tlN.x, tlN.y);
+                ctx.lineTo(trN.x, trN.y);
+                ctx.lineTo(brN.x, brN.y);
+                ctx.lineTo(blN.x, blN.y);
+                ctx.closePath();
+                ctx.fill();
+
+                // Inner glossy sapphire core
+                const itl = projectPoint(uBack + 0.008, n.lane + 0.18, w, h);
+                const itr = projectPoint(uBack + 0.008, n.lane + 0.82, w, h);
+                const ibl = projectPoint(uFront - 0.008, n.lane + 0.18, w, h);
+                const ibr = projectPoint(uFront - 0.008, n.lane + 0.82, w, h);
+                const capGrad = ctx.createLinearGradient(0, itl.y, 0, ibl.y);
+                capGrad.addColorStop(0, isHold ? "#1E293B" : "#1D4ED8");
+                capGrad.addColorStop(1, "#0B132B");
+                ctx.fillStyle = capGrad;
+                ctx.beginPath();
+                ctx.moveTo(itl.x, itl.y);
+                ctx.lineTo(itr.x, itr.y);
+                ctx.lineTo(ibr.x, ibr.y);
+                ctx.lineTo(ibl.x, ibl.y);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+          }
+
+          // 6. Sparks & floating judgments
           for (let i = s.sparks.length - 1; i >= 0; i -= 1) {
             const p = s.sparks[i];
             p.x += p.vx * dt;
             p.y += p.vy * dt;
-            p.vy += 400 * dt;
+            p.vy += 420 * dt;
             p.life -= dt * 2.4;
             if (p.life <= 0) {
               s.sparks.splice(i, 1);
@@ -747,20 +845,19 @@ export function TeclasFuego() {
             ctx.fill();
           }
 
-          // Floating judgments
-          for (let i = s.floats.length - 1; i >= 0; i -= 1) {
-            const f = s.floats[i];
-            f.y -= 55 * dt;
-            f.life -= dt * 2.1;
-            if (f.life <= 0) {
-              s.floats.splice(i, 1);
+          for (let i = s.judges.length - 1; i >= 0; i -= 1) {
+            const j = s.judges[i];
+            j.y -= 48 * dt;
+            j.life -= dt * 2.2;
+            if (j.life <= 0) {
+              s.judges.splice(i, 1);
               continue;
             }
-            ctx.globalAlpha = f.life;
-            ctx.fillStyle = f.color;
-            ctx.font = "800 12px system-ui, sans-serif";
+            ctx.globalAlpha = j.life;
+            ctx.fillStyle = j.color;
+            ctx.font = "800 16px system-ui, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText(f.text, f.x, f.y);
+            ctx.fillText(j.text, j.x, j.y);
           }
 
           ctx.globalAlpha = 1;
@@ -773,33 +870,46 @@ export function TeclasFuego() {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [endGame, song, spawnTile]);
+  }, [finishRun, spawnBurst]);
 
-  const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
+  const laneFromPointer = (e: React.PointerEvent<HTMLCanvasElement>): BeatLane => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
-    const lane = Math.min(
-      LANES - 1,
-      Math.max(0, Math.floor((x / rect.width) * LANES)),
-    );
-    handleLaneTap(lane);
+    return Math.min(3, Math.max(0, Math.floor((x / rect.width) * LANES))) as BeatLane;
   };
 
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const lane = laneFromPointer(e);
+    stateRef.current.pointerToLane.set(e.pointerId, lane);
+    pressLane(lane);
+  };
+
+  const onPointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const lane = stateRef.current.pointerToLane.get(e.pointerId);
+    if (lane !== undefined) {
+      stateRef.current.pointerToLane.delete(e.pointerId);
+      releaseLane(lane as BeatLane);
+    }
+  };
+
+  const crown = crownInfoForScore(GAME_ID, score);
   const nearMiss = !isNewRecord
     ? nearMissMessage(GAME_ID, score, prevBestSnap)
     : null;
 
   return (
     <div className="space-y-3">
-      {/* Song selector with crown unlocks */}
+      {/* Track selector */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        {SONGS.map((item, idx) => {
+        {BEATSTAR_TRACKS.map((item, idx) => {
           const locked = totalCrowns < item.crownsRequired;
           return (
             <button
               key={item.id}
               type="button"
+              disabled={phase === "playing" || phase === "loading"}
               onClick={() => {
                 if (locked) {
                   setLockHint(
@@ -808,13 +918,13 @@ export function TeclasFuego() {
                   return;
                 }
                 setLockHint(null);
-                setSongIdx(idx);
+                setTrackIdx(idx);
               }}
               className={cn(
-                "flex-none rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                "flex-none rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50",
                 locked
                   ? "border-[#E2E8F0] bg-[#F5F7FC] text-[#94A3B8]"
-                  : songIdx === idx
+                  : trackIdx === idx
                     ? "border-[#0B0F19] bg-[#0B0F19] text-white"
                     : "border-[#E2E8F0] bg-white text-[#5B6B82] hover:text-[#0F172A]",
               )}
@@ -827,7 +937,7 @@ export function TeclasFuego() {
               {item.title}
               {locked && (
                 <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                  {item.crownsRequired}👑
+                  {item.crownsRequired}
                 </span>
               )}
             </button>
@@ -837,90 +947,148 @@ export function TeclasFuego() {
 
       {lockHint && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-900">
-          🔒 {lockHint}
+          {lockHint}
         </p>
       )}
 
-      {/* Full-Bleed Immersive Pro Stage */}
-      <div className="relative overflow-hidden rounded-[28px] border border-[#1E293B] bg-[#070C18] shadow-[0_22px_54px_rgba(7,12,24,0.42)]">
-        {/* Glass top HUD */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-4 pb-6 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="font-display text-[26px] font-bold leading-none tabular-nums text-white">
-                {score}
-              </p>
-              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/60">
-                {song.title} · {song.genre}
-              </p>
+      {/* 3D Beatstar Stadium Stage */}
+      <div className="relative overflow-hidden rounded-[28px] border border-[#1E293B] bg-[#06080D] shadow-[0_24px_60px_rgba(6,8,13,0.52)]">
+        {/* Minimalist AAA Top HUD */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2.5 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-4 pb-6 pt-3">
+          {/* Thin gold crown progress bar */}
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-300 transition-all duration-200"
+                style={{ width: `${crown.pct}%` }}
+              />
             </div>
-
-            <div className="flex items-center gap-1.5">
-              {bandTier === 3 ? (
-                <span className="flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold text-[#0B0F19] shadow-md">
-                  <Flame size={11} />
-                  OVERDRIVE x3
-                </span>
-              ) : bandTier === 2 ? (
-                <span className="rounded-full bg-sky-400 px-2.5 py-1 text-[10px] font-extrabold text-[#0B0F19]">
-                  BANDA x2
-                </span>
-              ) : null}
-              {combo >= 4 && (
-                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                  {combo} racha
-                </span>
-              )}
-              {best && (
-                <span className="flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white/85 backdrop-blur-sm">
-                  <Trophy size={11} className="text-amber-400" />
-                  {best.score}
-                </span>
-              )}
-            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              {crown.current.id === "none"
+                ? crown.next?.label ?? ""
+                : crown.current.label}
+            </span>
           </div>
 
-          <ArcadeCrownBar
-            gameId={GAME_ID}
-            score={score}
-            prevBest={prevBestSnap}
-            active={phase === "playing"}
-            dark
-          />
+          <div className="flex items-center justify-between gap-3">
+            {/* Album Cover + Track Title */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div
+                className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-white/25 shadow-md"
+                style={{
+                  background: `linear-gradient(135deg, ${track.coverFrom}, ${track.coverTo})`,
+                }}
+              >
+                <div className="h-4 w-4 rounded-full border-2 border-white/80" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[14px] font-bold tracking-wide text-white">
+                  {track.title}
+                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/60">
+                  {track.genre} · {track.bpm} BPM
+                  {isDrop ? " · DROP" : ""}
+                </p>
+              </div>
+            </div>
+
+            {/* Score + Circular Multiplier */}
+            <div className="flex items-center gap-2.5">
+              <div className="text-right">
+                <p className="font-display text-[22px] font-bold leading-none tabular-nums text-white">
+                  {score.toLocaleString("es-ES")}
+                </p>
+                {combo >= 3 && (
+                  <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                    {combo} racha
+                  </p>
+                )}
+              </div>
+              <div
+                className={cn(
+                  "grid h-10 w-10 place-items-center rounded-full border-2 font-display text-[14px] font-extrabold transition-all",
+                  mult >= 4
+                    ? "border-amber-300 bg-amber-400/20 text-amber-200 shadow-[0_0_18px_rgba(251,191,36,0.45)]"
+                    : mult >= 2
+                      ? "border-sky-300/70 bg-sky-400/15 text-sky-200"
+                      : "border-white/25 bg-white/5 text-white/75",
+                )}
+              >
+                x{mult}
+              </div>
+            </div>
+          </div>
         </div>
 
         <canvas
           ref={canvasRef}
-          onPointerDown={onCanvasPointerDown}
-          className="block h-[530px] w-full touch-none select-none cursor-pointer"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUpOrCancel}
+          onPointerCancel={onPointerUpOrCancel}
+          className="block h-[560px] w-full touch-none select-none cursor-pointer"
         />
 
-        {/* Game Over overlay */}
+        {/* Idle Start Overlay */}
+        {(phase === "idle" || phase === "loading") && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gradient-to-b from-[#06080D]/45 via-[#06080D]/80 to-[#06080D]/95 p-6 text-center backdrop-blur-[2px]">
+            <div
+              className="grid h-16 w-16 place-items-center rounded-2xl border border-white/25 shadow-2xl"
+              style={{
+                background: `linear-gradient(135deg, ${track.coverFrom}, ${track.coverTo})`,
+              }}
+            >
+              <div className="h-6 w-6 rounded-full border-2 border-white/85" />
+            </div>
+            <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
+              {track.genre} · {track.bpm} BPM
+            </p>
+            <h2 className="mt-1 font-display text-[28px] font-bold tracking-tight text-white">
+              {track.title}
+            </h2>
+            <p className="mt-1.5 max-w-[260px] text-[12px] text-white/70">
+              Toca las fichas zafiro al cruzar la barra y mantén presionadas las estelas doradas.
+            </p>
+            {best && (
+              <p className="mt-2 text-[11px] font-semibold text-amber-200/85">
+                Mejor puntaje: {best.score.toLocaleString("es-ES")} pts
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={phase === "loading"}
+              onClick={() => void startRun()}
+              className="mt-5 flex h-12 items-center gap-2 rounded-full bg-white px-8 text-[14px] font-extrabold text-[#06080D] shadow-xl transition-transform active:scale-95 disabled:opacity-60"
+            >
+              <Play size={16} fill="currentColor" />
+              {phase === "loading" ? "Cargando audio..." : "Tocar pista"}
+            </button>
+          </div>
+        )}
+
+        {/* Game Over / Song Clear Overlay */}
         {phase === "over" && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#070C18]/90 p-6 text-center backdrop-blur-md">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#06080D]/92 p-6 text-center backdrop-blur-md">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
               {isNewRecord && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#0B0F19]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#06080D]">
                   <Sparkles size={12} />
-                  ¡NUEVO RÉCORD!
+                  NUEVO RÉCORD
                 </span>
               )}
               {dailyBonus && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-extrabold text-[#0B0F19]">
-                  ⚡ RETO DIARIO +80 XP
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-extrabold text-[#06080D]">
+                  RETO DIARIO +80 XP
                 </span>
               )}
             </div>
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-sky-300">
-              {overReason === "wrong"
-                ? "Tocaste fuera de la nota"
-                : "¡Se escapó una nota!"}
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
+              {clearedSong ? "PISTA COMPLETADA" : "FIN DEL CONCIERTO"}
             </p>
-            <p className="mt-1 font-display text-[54px] font-bold leading-none tabular-nums text-white">
-              {score}
+            <p className="mt-1 font-display text-[52px] font-bold leading-none tabular-nums text-white">
+              {score.toLocaleString("es-ES")}
             </p>
-            <p className="mt-1 text-[12px] text-white/70">
-              {song.title} · Mejor racha: {stateRef.current.bestCombo} ·{" "}
+            <p className="mt-1.5 text-[12px] text-white/70">
+              {track.title} · Mejor racha: {stateRef.current.bestCombo} ·{" "}
               {stateRef.current.perfects} perfectos
             </p>
             {nearMiss && (
@@ -928,11 +1096,10 @@ export function TeclasFuego() {
                 {nearMiss}
               </p>
             )}
-
             <button
               type="button"
-              onClick={() => resetBoard(song)}
-              className="mt-5 flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[14px] font-bold text-[#0B0F19] shadow-lg transition-transform active:scale-95"
+              onClick={() => void startRun()}
+              className="mt-5 flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[14px] font-bold text-[#06080D] shadow-lg transition-transform active:scale-95"
             >
               <RotateCcw size={16} />
               Revancha inmediata
