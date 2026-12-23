@@ -1,5 +1,4 @@
 import { Stack, usePathname, useRouter } from "expo-router";
-import "../global.css";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import NetInfo from "@react-native-community/netinfo";

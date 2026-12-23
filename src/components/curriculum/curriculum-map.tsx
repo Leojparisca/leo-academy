@@ -167,7 +167,7 @@ export function CurriculumMap({
                     setOpenNode(node);
                   }}
                   className={cn(
-                    "flex w-full items-center gap-3.5 rounded-3xl border border-[#E2E8F0] bg-white p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.99]",
+                    "flex min-w-0 flex-1 items-center gap-3.5 rounded-3xl border border-[#E2E8F0] bg-white p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.99]",
                     lockedTier && "cursor-not-allowed opacity-60",
                   )}
                 >

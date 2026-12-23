@@ -1,3 +1,32 @@
 {
-  "expo": { "name": "Leo Academy", "slug": "leo-academy-mobile", "scheme": "leoacademy", "version": "1.0.0", "orientation": "default", "userInterfaceStyle": "dark", "plugins": ["expo-router", "expo-secure-store", "expo-sqlite", "expo-screen-orientation"], "experiments": { "typedRoutes": true } }
+  "expo": {
+    "name": "Leo Academy",
+    "slug": "leo-academy-mobile",
+    "scheme": "leoacademy",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-screen-orientation"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "4894ffd9-c50c-4080-9da8-0561ece47e19"
+      }
+    },
+    "android": {
+      "package": "com.leojparisca.leoacademymobile"
+    }
+  }
 }
