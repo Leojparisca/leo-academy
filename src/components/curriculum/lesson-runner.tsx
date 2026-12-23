@@ -63,6 +63,7 @@ export function LessonRunner({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.dataset.lessonOpen = "true";
     firstButtonRef.current?.focus({ preventScroll: true });
 
     const focusables = () => {
@@ -103,6 +104,7 @@ export function LessonRunner({
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
+      delete document.documentElement.dataset.lessonOpen;
     };
   }, []);
 
@@ -166,6 +168,12 @@ export function LessonRunner({
 
   if (typeof document === "undefined") return null;
 
+  const progressPct = guided
+    ? reto
+      ? 100
+      : 50
+    : Math.round(((stepIndex + 1) / node.steps.length) * 100);
+
   return createPortal(
     <motion.div
       ref={sheetRef}
@@ -177,111 +185,43 @@ export function LessonRunner({
       aria-modal="true"
       aria-label={`Lección ${node.title}`}
     >
-      <div className="mx-auto min-h-dvh w-full max-w-[560px] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:px-6">
-        <header
-          className="sticky top-0 z-20 mb-4 bg-[#040b13]/85 pb-3 pt-1 backdrop-blur-xl"
-          style={{ marginInline: "calc(50% - 50vw)" }}
-        >
-          <div className="mx-auto w-full max-w-[560px] px-4 sm:px-6">
-            <div className="flex items-center gap-2.5">
-              <button
-                ref={firstButtonRef}
-                type="button"
-                onClick={onClose}
-                className="neu-icon h-9 w-9 rounded-[11px]"
-                aria-label="Volver al mapa"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ background: branch.color, boxShadow: `0 0 8px ${branch.color}` }}
-                  />
-                  <span className="text-[6.5px] font-bold uppercase tracking-[0.2em] text-faint">
-                    Nivel {String(node.level).padStart(2, "0")} · {branch.label}
-                  </span>
-                </div>
-                <h2 className="mt-0.5 truncate font-display text-[18px] leading-tight text-ivory">
-                  {node.title}
-                </h2>
+      <div className="mx-auto min-h-dvh w-full max-w-[540px] px-5 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:px-7">
+        <header className="sticky top-0 z-20 mb-6 bg-[#F5F7FC]/90 pb-3 pt-1 backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <button
+              ref={firstButtonRef}
+              type="button"
+              onClick={onClose}
+              className="grid h-10 w-10 flex-none place-items-center rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] shadow-sm transition-colors hover:bg-[#EAF1FF]"
+              aria-label="Cerrar lección"
+            >
+              <X size={16} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="h-[4px] w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div
+                  className="h-full rounded-full bg-[#2563EB] transition-[width] duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="neu-icon h-9 w-9 rounded-[11px]"
-                aria-label="Cerrar lección"
-              >
-                <X size={14} />
-              </button>
+              <p className="mt-1.5 text-[11px] font-semibold text-[#5B6B82]">
+                {guided
+                  ? `${node.title} · ${branch.label}`
+                  : `Paso ${stepIndex + 1} de 4 · ${STEP_LABEL[stepIndex]}`}
+              </p>
             </div>
-
-            {!guided && (
-              <div className="mt-3 flex items-center gap-1.5">
-                {node.steps.map((entry, index) => {
-                  const Icon = STEP_ICON[index];
-                  const active = index === stepIndex;
-                  return (
-                    <button
-                      key={entry.kind}
-                      type="button"
-                      onClick={() => {
-                        if (index <= stepIndex || done[index - 1]) {
-                          setStepIndex(index);
-                        }
-                      }}
-                      className={cn(
-                        "flex min-h-0 flex-1 items-center justify-center gap-1 rounded-full border px-1.5 py-1.5 text-[6px] font-semibold uppercase tracking-[0.1em] transition-all duration-300",
-                        active
-                          ? "border-white/15 bg-white/[0.07] text-ivory"
-                          : done[index]
-                            ? "border-[#7DE2C3]/20 bg-[#7DE2C3]/[0.05] text-[#7DE2C3]"
-                            : "border-white/[0.04] bg-white/[0.01] text-faint/60",
-                      )}
-                      aria-current={active ? "step" : undefined}
-                    >
-                      {done[index] && !active ? (
-                        <Check size={9} strokeWidth={3} />
-                      ) : (
-                        <Icon size={9} />
-                      )}
-                      <span className="hidden min-[370px]:inline">
-                        {STEP_LABEL[index]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </header>
 
         {!guided && (
-          <>
-            <div className="flex items-center gap-2">
-              <span
-                className="rounded-full border px-2 py-0.5 text-[6.5px] font-bold uppercase tracking-[0.18em]"
-                style={{
-                  borderColor: `${branch.color}33`,
-                  background: `${branch.color}0f`,
-                  color: branch.color,
-                }}
-              >
-                Paso {stepIndex + 1} · {STEP_LABEL[stepIndex]}
-              </span>
-              <span className="text-[6.5px] font-semibold uppercase tracking-[0.15em] text-faint">
-                {node.minutes} min · {node.concept}
-              </span>
-            </div>
-
-            <h1 className="mt-3 font-display text-[30px] leading-[1.02] tracking-[-0.025em] text-ivory">
+          <div className="text-center">
+            <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
               {step.title}
             </h1>
-            <p className="mt-2 max-w-[330px] text-[11px] leading-relaxed text-muted">
+            <p className="mx-auto mt-2 max-w-[340px] text-[13px] leading-relaxed text-[#5B6B82]">
               {step.prompt}
             </p>
-          </>
+          </div>
         )}
 
         <div className="mt-4">
@@ -366,30 +306,24 @@ export function LessonRunner({
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="relative overflow-hidden rounded-[24px] border border-[#F5C15A]/20 bg-[linear-gradient(150deg,rgba(245,193,90,0.09),rgba(4,11,19,0.9))] p-5 text-center"
+              className="rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_10px_30px_rgba(15,23,42,0.06)]"
             >
-              <span className="text-[34px]">✦</span>
-              <p className="mt-1 font-display text-[22px] leading-tight text-ivory">
+              <p className="font-display text-[22px] font-bold leading-tight text-[#0F172A]">
                 Nivel sellado
               </p>
-              <div className="mt-2 flex justify-center">
+              <div className="mt-3 flex justify-center">
                 <Stars value={reto.result.stars} size={22} />
               </div>
-              <p className="mt-2 text-[9.5px] leading-relaxed text-muted">
-                {reto.result.accuracy}% de precisión · +{reto.xp} XP en tu perfil.
-                {reto.result.stars < 3
-                  ? " Repite el reto para encender la tercera estrella."
-                  : node.level >= CURRICULUM_LEVEL_COUNT
-                    ? " Has cruzado el último umbral: ahora el repertorio y el escenario."
-                    : " Las tres ramas te esperan en el siguiente umbral."}
+              <p className="mt-3 text-[13px] leading-relaxed text-[#5B6B82]">
+                {reto.result.accuracy}% de precisión · +{reto.xp} XP guardados.
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="neu-button neu-button--primary mt-4 w-full rounded-[13px] py-2.5 text-[10px]"
+                className="neu-button neu-button--primary mt-5 w-full"
               >
-                <ArrowRight size={12} />
-                Volver al mapa
+                <ArrowRight size={14} />
+                Volver al camino
               </button>
               <button
                 type="button"
@@ -403,7 +337,7 @@ export function LessonRunner({
                     });
                   }
                 }}
-                className="mt-2 text-[8px] font-semibold uppercase tracking-[0.14em] text-faint"
+                className="mt-3 text-[12px] font-semibold text-[#5B6B82] hover:text-[#0F172A]"
               >
                 Repetir reto
               </button>

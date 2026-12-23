@@ -45,8 +45,8 @@ export function Stars({
           className={cn(
             "transition-colors duration-500",
             index <= value
-              ? "text-[#F5C15A] drop-shadow-[0_0_7px_rgba(245,193,90,0.7)]"
-              : "text-white/12",
+              ? "text-amber-500"
+              : "text-[#CBD5E1]",
           )}
           fill={index <= value ? "currentColor" : "none"}
         />
@@ -78,22 +78,18 @@ export function GameResultCard({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "game-result relative overflow-hidden rounded-[24px] border border-white/[0.07] p-5",
+        "game-result relative overflow-hidden rounded-3xl border border-[#E2E8F0] p-5",
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full bg-[#F5C15A]/10 blur-3xl"
-      />
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <p className="eyebrow text-[7px]">Reto completado</p>
-          <h3 className="mt-1.5 font-display text-[22px] leading-none text-ivory">
+          <p className="eyebrow text-[10px]">Reto completado</p>
+          <h3 className="mt-1.5 font-display text-[22px] font-bold leading-none text-[#0F172A]">
             {result.detail}
           </h3>
         </div>
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-full border border-[#F5C15A]/20 bg-[#F5C15A]/[0.07] text-[#F5C15A]">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-[#EAF1FF] text-[#2563EB]">
           <Trophy size={17} />
         </span>
       </div>
@@ -113,20 +109,20 @@ export function GameResultCard({
       <div className="relative mt-4 grid grid-cols-3 gap-2">
         {stat.perfect !== undefined && (
           <>
-            <ResultStat label="Perfecto" value={stat.perfect} tone="text-[#7DE2C3]" />
-            <ResultStat label="Bueno" value={stat.good ?? 0} tone="text-[#38BDF8]" />
-            <ResultStat label="Fuera" value={stat.miss ?? 0} tone="text-[#FB7185]" />
+            <ResultStat label="Perfecto" value={stat.perfect} tone="text-[#10B981]" />
+            <ResultStat label="Bueno" value={stat.good ?? 0} tone="text-[#2563EB]" />
+            <ResultStat label="Fuera" value={stat.miss ?? 0} tone="text-rose-600" />
           </>
         )}
         {stat.correct !== undefined && (
           <>
-            <ResultStat label="Aciertos" value={stat.correct} tone="text-[#7DE2C3]" />
+            <ResultStat label="Aciertos" value={stat.correct} tone="text-[#10B981]" />
             <ResultStat
               label="Errores"
               value={Math.max(0, (stat.total ?? 0) - stat.correct)}
-              tone="text-[#FB7185]"
+              tone="text-rose-600"
             />
-            <ResultStat label="Racha" value={stat.combo ?? 0} tone="text-[#F5C15A]" />
+            <ResultStat label="Racha" value={stat.combo ?? 0} tone="text-amber-600" />
           </>
         )}
       </div>
@@ -170,11 +166,11 @@ function ResultStat({
   tone: string;
 }) {
   return (
-    <div className="rounded-[12px] border border-white/[0.045] bg-black/15 px-2 py-2 text-center">
-      <p className={cn("font-display text-[16px] leading-none tabular-nums", tone)}>
+    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F5F7FC] px-2 py-2.5 text-center">
+      <p className={cn("font-display text-[17px] font-bold leading-none tabular-nums", tone)}>
         {value}
       </p>
-      <p className="mt-1 text-[6px] font-semibold uppercase tracking-[0.14em] text-faint">
+      <p className="mt-1 text-[10px] font-semibold text-[#5B6B82]">
         {label}
       </p>
     </div>

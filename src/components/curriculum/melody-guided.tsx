@@ -135,12 +135,10 @@ export function MelodyGuided({
   const nextMidi = target.midi;
 
   return (
-    <div className="space-y-3.5">
-      <div className="rounded-[16px] border border-cyan-300/20 bg-cyan-300/[0.06] px-4 py-3">
-        <p className="text-[13px] font-semibold leading-snug text-cyan-50">
-          Toca la tecla iluminada en orden.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <p className="text-center font-display text-[20px] font-bold leading-snug text-[#0F172A]">
+        Toca la tecla iluminada en orden.
+      </p>
 
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         {notes.map((note, noteIndex) => {
@@ -150,18 +148,18 @@ export function MelodyGuided({
             <span
               key={`${note.midi}-${noteIndex}`}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-200",
+                "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-all duration-200",
                 complete
-                  ? "border-cyan-300/50 bg-cyan-300/15 text-cyan-100"
+                  ? "border-[#10B981]/30 bg-emerald-50 text-[#10B981]"
                   : active
-                    ? "border-sky-400/60 bg-sky-400/[0.08] text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.28)]"
-                    : "border-white/10 bg-white/[0.03] text-slate-500",
+                    ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
+                    : "border-[#E2E8F0] bg-white text-[#5B6B82]",
               )}
             >
               {complete ? (
                 <Check size={11} strokeWidth={3} />
               ) : (
-                <span className="text-[9px] opacity-70">{noteIndex + 1}</span>
+                <span className="text-[10px] opacity-70">{noteIndex + 1}</span>
               )}
               {note.name}
             </span>
@@ -169,33 +167,29 @@ export function MelodyGuided({
         })}
       </div>
 
-      <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-4 backdrop-blur-xl">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl"
-        />
-        <div className="relative flex items-center justify-between gap-3">
+      <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
               Ahora toca
             </p>
-            <p className="mt-0.5 text-[30px] font-bold leading-none text-cyan-100">
+            <p className="mt-1 font-display text-[32px] font-bold leading-none text-[#2563EB]">
               {target.name}
             </p>
-            <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
-              <Fingerprint size={12} />
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0F172A]">
+              <Fingerprint size={13} className="text-[#2563EB]" />
               Dedo {target.finger}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
               Nota
             </p>
-            <p className="mt-0.5 text-[24px] font-bold leading-none text-white">
+            <p className="mt-1 font-display text-[24px] font-bold leading-none text-[#0F172A]">
               {Math.min(notes.length, index + 1)}
-              <span className="text-[12px] text-slate-500"> / {notes.length}</span>
+              <span className="text-[13px] text-[#5B6B82]"> / {notes.length}</span>
             </p>
-            <p className="mt-1 text-[9px] text-slate-400">
+            <p className="mt-1 text-[11px] text-[#5B6B82]">
               {completedCount} completadas
             </p>
           </div>
@@ -218,26 +212,27 @@ export function MelodyGuided({
                 isTarget ? `, dedo ${target.finger}` : ""
               }`}
               className={cn(
-                "relative flex h-[128px] touch-manipulation select-none flex-col items-center justify-between rounded-b-2xl rounded-t-xl border px-1 pb-2.5 pt-2 transition-all duration-150",
+                "relative flex h-[144px] touch-manipulation select-none flex-col items-center justify-between rounded-b-2xl rounded-t-xl border px-1 pb-3 pt-2.5 transition-all duration-150",
                 isTarget
-                  ? "border-cyan-300/70 bg-[linear-gradient(180deg,rgba(56,189,248,0.28),rgba(13,110,253,0.14))] shadow-[0_0_30px_rgba(56,189,248,0.5)]"
+                  ? "border-[#2563EB] bg-[#EAF1FF] shadow-[0_8px_20px_rgba(37,99,235,0.16)]"
                   : isWrong
-                    ? "border-red-400/60 bg-red-400/[0.12]"
+                    ? "border-red-300 bg-red-50"
                     : isPressed
-                      ? "border-white/25 bg-white/[0.14]"
-                      : "border-white/[0.09] bg-[linear-gradient(180deg,rgba(255,255,255,0.09),rgba(255,255,255,0.03))]",
+                      ? "border-[#93C5FD] bg-[#F5F7FC]"
+                      : "border-[#E2E8F0] bg-white",
               )}
             >
-              {isTarget && (
-                <span className="grid h-7 w-7 place-items-center rounded-full border border-cyan-200/70 bg-cyan-300/20 text-[11px] font-bold text-cyan-50 shadow-[0_0_14px_rgba(56,189,248,0.55)]">
+              {isTarget ? (
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2563EB] text-[12px] font-bold text-white">
                   {target.finger}
                 </span>
+              ) : (
+                <span className="h-7" aria-hidden />
               )}
-              {!isTarget && <span className="h-7" aria-hidden />}
               <span
                 className={cn(
-                  "text-[11px] font-semibold",
-                  isTarget ? "text-cyan-50" : "text-slate-400",
+                  "text-[12px] font-semibold",
+                  isTarget ? "text-[#2563EB]" : "text-[#5B6B82]",
                 )}
               >
                 {formatMidi(midi, "solfege", false)}
@@ -254,14 +249,14 @@ export function MelodyGuided({
             initial={{ opacity: 0, y: 8, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.96 }}
-            className="pointer-events-none fixed inset-x-0 bottom-36 z-[80] flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-10 z-[80] flex justify-center px-4"
           >
             <span
               className={cn(
-                "rounded-full border px-4 py-2 text-[12px] font-bold shadow-lg backdrop-blur-xl",
+                "rounded-full border px-4 py-2 text-[13px] font-bold shadow-lg",
                 feedback.tone === "ok"
-                  ? "border-cyan-300/40 bg-[#0b1c30]/95 text-cyan-100"
-                  : "border-red-300/30 bg-[#1a0b10]/95 text-red-100",
+                  ? "border-[#10B981]/30 bg-white text-[#0F172A]"
+                  : "border-red-200 bg-red-50 text-red-700",
               )}
             >
               {feedback.label}
@@ -270,8 +265,8 @@ export function MelodyGuided({
         )}
       </AnimatePresence>
 
-      <p className="flex items-center justify-center gap-1.5 text-center text-[9px] text-slate-500">
-        <Sparkles size={10} className="text-cyan-300/70" />
+      <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#5B6B82]">
+        <Sparkles size={11} className="text-[#2563EB]" />
         La tecla correcta sigue encendida aunque falles.
       </p>
     </div>

@@ -10,8 +10,12 @@ const config: Config = {
     extend: {
       colors: {
         abyss: "var(--bg-abyss)",
-        canvas: "#060911",
-        panel: "#0E1524",
+        canvas: "#F5F7FC",
+        panel: "#FFFFFF",
+        tinted: "#EAF1FF",
+        ink: "#0F172A",
+        cta: "#0B0F19",
+        success: "#10B981",
         sapphire: {
           surface: "var(--bg-sapphire-surface)",
           elevated: "var(--bg-sapphire-elevated)",
@@ -25,20 +29,20 @@ const config: Config = {
         gold: "var(--accent-gold)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Iowan Old Style", "Palatino", "serif"],
+        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       borderRadius: {
         neu: "24px",
-        "neu-lg": "32px",
+        "neu-lg": "28px",
       },
       boxShadow: {
-        deep: "0 22px 44px -30px rgba(0,0,0,0.95)",
-        "deep-sm": "0 14px 28px -20px rgba(0,0,0,0.9)",
-        inset: "inset 0 1px 0 rgba(255,255,255,0.06)",
-        glow: "0 0 28px rgba(56, 189, 248, 0.18)",
-        float: "0 24px 48px -20px rgba(0, 0, 0, 0.9)",
-        sapphire: "0 16px 32px -14px rgba(13, 110, 253, 0.7)",
+        deep: "0 10px 30px rgba(15, 23, 42, 0.06)",
+        "deep-sm": "0 4px 16px rgba(15, 23, 42, 0.05)",
+        inset: "inset 0 1px 0 rgba(255, 255, 255, 0.8)",
+        glow: "0 8px 24px rgba(37, 99, 235, 0.14)",
+        float: "0 10px 30px rgba(15, 23, 42, 0.10)",
+        sapphire: "0 10px 24px rgba(11, 15, 25, 0.16)",
       },
       transitionTimingFunction: {
         silk: "cubic-bezier(0.22, 1, 0.36, 1)",
@@ -49,7 +53,7 @@ const config: Config = {
           "50%": { transform: "translate3d(10px,-14px,0) scale(1.06)" },
         },
         "ember-flicker": {
-          "0%, 100%": { opacity: "0.8", transform: "scale(1)" },
+          "0%, 100%": { opacity: "0.85", transform: "scale(1)" },
           "50%": { opacity: "1", transform: "scale(1.06)" },
         },
         "sheen-pass": {
@@ -58,7 +62,7 @@ const config: Config = {
           "100%": { transform: "translateX(220%) skewX(-18deg)", opacity: "0" },
         },
         "dot-pulse": {
-          "0%, 100%": { opacity: "0.35", transform: "scale(0.9)" },
+          "0%, 100%": { opacity: "0.4", transform: "scale(0.9)" },
           "50%": { opacity: "1", transform: "scale(1)" },
         },
       },

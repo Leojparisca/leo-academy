@@ -1,22 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Google_Sans, Playfair_Display } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/system/service-worker-registrar";
 
-const display = Playfair_Display({
+const display = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
+  weight: ["600", "700"],
 });
 
-const sans = Google_Sans({
+const sans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
-  adjustFontFallback: false,
+  weight: ["400", "500", "600"],
 });
 
 const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
@@ -33,7 +31,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Leo Academy",
   },
   formatDetection: { telephone: false, email: false, address: false },
@@ -51,9 +49,9 @@ export const metadata: Metadata = {
     type: "website",
     locale: "es_ES",
     siteName: "Leo Academy",
-    title: "Leo Academy — El sendero del zafiro",
+    title: "Leo Academy — Piano, teoría y armonía",
     description:
-      "Piano, teoría y armonía en una academia táctil que suena incluso sin luz.",
+      "Piano, teoría y armonía en una academia táctil que funciona incluso sin luz.",
     images: [
       {
         url: "/og.jpg",
@@ -65,9 +63,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Leo Academy — El sendero del zafiro",
+    title: "Leo Academy — Piano, teoría y armonía",
     description:
-      "Piano, teoría y armonía en una academia táctil que suena incluso sin luz.",
+      "Piano, teoría y armonía en una academia táctil que funciona incluso sin luz.",
     images: ["/og.jpg"],
   },
 };
@@ -78,8 +76,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  colorScheme: "dark",
-  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#050B14" }],
+  colorScheme: "light",
+  themeColor: "#F5F7FC",
 };
 
 const unpluggedBootstrap = `try{if(window.localStorage.getItem('leo.unplugged')==='true'){document.documentElement.dataset.unplugged='true'}}catch(e){}`;
@@ -93,7 +91,7 @@ export default function RootLayout({
       className={`${display.variable} ${sans.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh bg-abyss text-ivory antialiased">
+      <body className="min-h-dvh bg-[#F5F7FC] text-[#0F172A] antialiased">
         <script
           dangerouslySetInnerHTML={{ __html: unpluggedBootstrap }}
           suppressHydrationWarning

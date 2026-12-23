@@ -20,11 +20,9 @@ import { getMyStudentCodeAction, logoutStudentAction } from "@/server/actions/st
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
-  sapphire:
-    "bg-[linear-gradient(145deg,#1a63c7,#0a2f63)] text-[#dbeeff] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]",
-  cyan: "bg-[linear-gradient(145deg,#1a8fb7,#0a425e)] text-[#dcf7ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]",
-  slate:
-    "bg-[linear-gradient(145deg,#3a4c63,#18222f)] text-[#e6edf5] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
+  sapphire: "bg-[#2563EB] text-white",
+  cyan: "bg-[#0284C7] text-white",
+  slate: "bg-[#0F172A] text-white",
 };
 
 export function StudentSelector() {
@@ -118,7 +116,7 @@ export function StudentSelector() {
             ? `Mi progreso: ${activeStudent.name}`
             : `Alumno activo: ${activeStudent.name}. Cambiar alumno`
         }
-        className="neu-pill group min-h-[40px] w-full max-w-[230px] justify-start gap-2.5 py-1.5 pl-1.5 pr-2.5 text-left transition-[border-color,box-shadow] hover:border-white/10"
+        className="neu-pill group min-h-[38px] max-w-[210px] justify-start gap-2 py-1 pl-1 pr-2.5 text-left"
       >
         <span
           className={cn(
@@ -172,19 +170,19 @@ export function StudentSelector() {
                   </span>
                 </div>
 
-                <p className="mt-2 rounded-[12px] border border-white/[0.05] bg-white/[0.015] px-3 py-2.5 text-[9px] leading-[1.55] text-faint">
+                <p className="mt-2 rounded-2xl border border-[#E2E8F0] bg-[#F5F7FC] px-3 py-2.5 text-[11px] leading-[1.55] text-[#5B6B82]">
                   {activeStudent.name}, este dispositivo muestra únicamente tu
                   progreso. El selector de alumnos se abre con el profe o en
                   Modo Sin Luz · Pasa el Teléfono.
                 </p>
 
                 {myCode && (
-                  <div className="mt-2 flex items-center justify-between rounded-[12px] border border-cyan-300/15 bg-cyan-300/[0.04] px-3 py-2.5">
-                    <span className="flex items-center gap-1.5 text-[7px] font-semibold uppercase tracking-[0.14em] text-faint">
-                      <KeyRound size={10} />
+                  <div className="mt-2 flex items-center justify-between rounded-2xl border border-[#DBEAFE] bg-[#EAF1FF] px-3 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
+                      <KeyRound size={11} />
                       Mi código
                     </span>
-                    <span className="font-display text-[14px] tracking-[0.16em] text-ivory">
+                    <span className="font-display text-[15px] font-bold tracking-[0.14em] text-[#0F172A]">
                       {myCode}
                     </span>
                   </div>
@@ -195,9 +193,9 @@ export function StudentSelector() {
                     type="button"
                     onClick={() => void revealCode()}
                     disabled={codeBusy}
-                    className="flex w-full items-center gap-2 rounded-[12px] px-2.5 py-2 text-left text-[9.5px] font-semibold text-muted transition-colors hover:bg-white/[0.035] hover:text-ivory disabled:opacity-50"
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[12px] font-semibold text-[#0F172A] transition-colors hover:bg-[#F5F7FC] disabled:opacity-50"
                   >
-                    <KeyRound size={12} className="text-glow/80" />
+                    <KeyRound size={13} className="text-[#2563EB]" />
                     {codeBusy ? "Buscando…" : "Ver mi código de alumno"}
                   </button>
 
@@ -207,14 +205,14 @@ export function StudentSelector() {
                       void enablePassThePhone();
                       setOpen(false);
                     }}
-                    className="flex w-full items-start gap-2 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-ember/[0.06]"
+                    className="flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-amber-50"
                   >
-                    <Smartphone size={12} className="mt-0.5 flex-none text-ember" />
+                    <Smartphone size={13} className="mt-0.5 flex-none text-amber-600" />
                     <span>
-                      <span className="block text-[9.5px] font-semibold text-ivory/85">
+                      <span className="block text-[12px] font-semibold text-[#0F172A]">
                         Modo Sin Luz · Pasa el Teléfono
                       </span>
-                      <span className="mt-0.5 block text-[8px] leading-snug text-faint">
+                      <span className="mt-0.5 block text-[10px] leading-snug text-[#5B6B82]">
                         El grupo puede turnarse este dispositivo.
                       </span>
                     </span>
@@ -224,9 +222,9 @@ export function StudentSelector() {
                     type="button"
                     onClick={() => void logout()}
                     disabled={leaving}
-                    className="flex w-full items-center gap-2 rounded-[12px] px-2.5 py-2 text-left text-[9.5px] font-semibold text-faint transition-colors hover:bg-white/[0.035] hover:text-ivory disabled:opacity-50"
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[12px] font-semibold text-[#5B6B82] transition-colors hover:bg-[#F5F7FC] hover:text-[#0F172A] disabled:opacity-50"
                   >
-                    <LogOut size={12} />
+                    <LogOut size={13} />
                     {leaving ? "Saliendo…" : "Salir de mi perfil"}
                   </button>
                 </div>
@@ -271,10 +269,10 @@ export function StudentSelector() {
                           setOpen(false);
                         }}
                         className={cn(
-                          "flex w-full items-center gap-2.5 rounded-[14px] px-2 py-2 text-left transition-colors",
+                          "flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 text-left transition-colors",
                           isActive
-                            ? "bg-white/[0.055]"
-                            : "hover:bg-white/[0.035]",
+                            ? "bg-[#EAF1FF]"
+                            : "hover:bg-[#F5F7FC]",
                         )}
                       >
                         <span

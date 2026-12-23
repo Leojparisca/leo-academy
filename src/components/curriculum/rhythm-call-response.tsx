@@ -357,217 +357,81 @@ export function RhythmCallResponse({
     };
   }, [clearTimers]);
 
+  const [showCalibration, setShowCalibration] = useState(false);
   const litCount = lit.filter(Boolean).length;
   const listening = phase === "listen";
   const yourTurn = phase === "play";
 
   return (
-    <div className="space-y-3.5">
-      <div className="rounded-[16px] border border-cyan-300/20 bg-cyan-300/[0.06] px-4 py-3">
-        <p className="text-[13px] font-semibold leading-snug text-cyan-50">
-          🎧 Escucha el ritmo y repítelo tocando el pad.
-        </p>
-      </div>
+    <div className="flex flex-col items-center space-y-6 pt-2">
+      {/* 1 centered brief instruction */}
+      <p className="max-w-[280px] text-center font-display text-[20px] font-bold leading-snug text-[#0F172A]">
+        {phase === "idle"
+          ? "Escucha el pulso y repite tocando el pad."
+          : phase === "countin"
+            ? "Prepárate para entrar."
+            : listening
+              ? "Escucha el patrón…"
+              : "Tu turno: toca el pulso"}
+      </p>
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          {lit.map((on, index) => (
-            <span
-              key={index}
-              className={cn(
-                "grid h-9 w-9 place-items-center rounded-full border text-[10px] font-bold transition-all duration-300",
-                on
-                  ? "border-cyan-300/80 bg-cyan-300/20 text-cyan-100 shadow-[0_0_16px_rgba(56,189,248,0.45)]"
-                  : index === bar && phase !== "idle"
-                    ? "border-sky-400/60 bg-sky-400/[0.08] text-sky-300"
-                    : "border-white/10 bg-white/[0.03] text-slate-500",
-              )}
-              aria-label={`Compás ${index + 1}${on ? " logrado" : " pendiente"}`}
-            >
-              {on ? <Check size={13} strokeWidth={3} /> : index + 1}
-            </span>
-          ))}
-        </div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-          {litCount} / {BARS} compases
-        </p>
-      </div>
-
-      <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-4 backdrop-blur-xl">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl"
-        />
-
-        <div className="relative flex flex-col items-center">
-          <p
+      {/* Progress dots for the 4 bars */}
+      <div className="flex items-center gap-2.5" aria-label={`${litCount} de ${BARS} compases`}>
+        {lit.map((on, index) => (
+          <span
+            key={index}
             className={cn(
-              "text-center text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors",
-              yourTurn
-                ? "text-cyan-200"
-                : listening
-                  ? "text-sky-300"
-                  : "text-slate-400",
+              "grid h-9 w-9 place-items-center rounded-full border text-[12px] font-bold transition-all duration-200",
+              on
+                ? "border-[#10B981] bg-[#10B981] text-white"
+                : index === bar && phase !== "idle"
+                  ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
+                  : "border-[#E2E8F0] bg-white text-[#5B6B82]",
             )}
           >
-            {phase === "idle"
-              ? "Preparado"
-              : phase === "countin"
-                ? "Escucha la cuenta"
-                : listening
-                  ? "🎧 Escucha el ritmo..."
-                  : "🎹 ¡Ahora tú!"}
-          </p>
-
-          <div className="relative mt-3 grid h-[118px] w-[118px] place-items-center">
-            <span
-              aria-hidden
-              className="absolute inset-0 rounded-full border border-white/[0.06]"
-            />
-            <motion.span
-              key={pulse}
-              initial={{ scale: 0.82, opacity: 0.35 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className={cn(
-                "grid h-[92px] w-[92px] place-items-center rounded-full border text-[34px] font-bold leading-none",
-                yourTurn
-                  ? "border-cyan-300/60 bg-cyan-300/[0.12] text-cyan-100 shadow-[0_0_35px_rgba(56,189,248,0.45)]"
-                  : listening
-                    ? "border-sky-400/40 bg-sky-400/[0.08] text-sky-200 shadow-[0_0_30px_rgba(56,189,248,0.3)]"
-                    : "border-white/10 bg-white/[0.04] text-slate-300",
-              )}
-            >
-              {phase === "countin" && countdown ? (
-                countdown
-              ) : yourTurn ? (
-                <Hand size={34} strokeWidth={1.5} />
-              ) : (
-                <Headphones size={32} strokeWidth={1.5} />
-              )}
-            </motion.span>
-          </div>
-
-          <div className="mt-3 flex items-center gap-2">
-            {[0, 1, 2, 3].map((index) => (
-              <span
-                key={index}
-                className={cn(
-                  "h-2 w-2 rounded-full transition-all duration-150",
-                  index === beat && phase !== "idle"
-                    ? "bg-cyan-200 shadow-[0_0_10px_rgba(186,230,253,0.9)]"
-                    : "bg-white/12",
-                )}
-              />
-            ))}
-          </div>
-
-          <p className="mt-2 text-center text-[10px] text-slate-400">
-            {phase === "idle"
-              ? "Primero escuchas. Después repites el mismo ritmo."
-              : phase === "countin"
-                ? "Entra cuando llegue tu turno."
-                : listening
-                  ? "Solo escucha: el turno llega solo."
-                  : "Toca en cada golpe. Tienes margen de sobra."}
-          </p>
-        </div>
+            {on ? <Check size={14} strokeWidth={2.8} /> : index + 1}
+          </span>
+        ))}
       </div>
 
+      {/* Clear 4-beat indicator 1 · 2 · 3 · 4 */}
+      <div className="flex items-center justify-center gap-4 py-4">
+        {[1, 2, 3, 4].map((num, index) => {
+          const activeBeat = phase !== "idle" && beat === index;
+          return (
+            <motion.span
+              key={num}
+              animate={activeBeat ? { scale: 1.12 } : { scale: 1 }}
+              transition={{ duration: 0.14 }}
+              className={cn(
+                "grid h-14 w-14 place-items-center rounded-full border text-[20px] font-bold tabular-nums transition-colors",
+                activeBeat
+                  ? yourTurn
+                    ? "border-[#0B0F19] bg-[#0B0F19] text-white"
+                    : "border-[#2563EB] bg-[#2563EB] text-white"
+                  : "border-[#E2E8F0] bg-white text-[#5B6B82]",
+              )}
+            >
+              {num}
+            </motion.span>
+          );
+        })}
+      </div>
+
+      {/* Large tactile pad using onPointerDown (never onClick) */}
       {phase === "idle" ? (
-        <div className="space-y-3">
-          <div className="rounded-[16px] border border-white/[0.08] bg-white/[0.02] p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-slate-100">
-                  Ajusta tu toque
-                </p>
-                <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
-                  {calibration.message}
-                </p>
-              </div>
-              {calibration.stored && calibration.status !== "listening" ? (
-                <span className="shrink-0 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-cyan-200">
-                  Ajustado
-                </span>
-              ) : null}
-            </div>
-
-            {calibration.status === "listening" ? (
-              <>
-                <div className="mt-2 flex items-center gap-1.5">
-                  {Array.from({ length: CALIBRATION_CLICKS }, (_, index) => (
-                    <span
-                      key={index}
-                      className={cn(
-                        "h-1.5 flex-1 rounded-full transition-colors",
-                        index < calibration.taps.length
-                          ? "bg-cyan-300"
-                          : "bg-white/10",
-                      )}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    calibration.tap();
-                  }}
-                  aria-label="Tocar el clic de calibración"
-                  className="mt-2 flex min-h-[74px] w-full touch-none select-none flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-cyan-300/50 bg-cyan-300/[0.10] text-[11px] font-bold text-cyan-50 active:scale-[0.99]"
-                >
-                  <Hand size={18} strokeWidth={1.6} />
-                  TOCA CON EL CLIC
-                </button>
-                <button
-                  type="button"
-                  onClick={calibration.cancel}
-                  className="mt-2 w-full text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400"
-                >
-                  Cancelar
-                </button>
-              </>
-            ) : (
-              <div className="mt-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={calibration.start}
-                  className="min-h-[38px] flex-1 rounded-xl border border-white/10 bg-white/[0.04] text-[10px] font-semibold text-slate-200 transition-colors hover:bg-white/[0.07]"
-                >
-                  {calibration.stored ? "Volver a calibrar" : "Calibrar (4 toques)"}
-                </button>
-                {calibration.stored ? (
-                  <button
-                    type="button"
-                    onClick={calibration.reset}
-                    className="min-h-[38px] rounded-xl border border-white/[0.06] px-3 text-[9px] font-semibold text-slate-400"
-                  >
-                    Borrar ajuste
-                  </button>
-                ) : null}
-              </div>
-            )}
-
-            {calibration.latency.outputLatency >= 0.1 &&
-            !calibration.stored ? (
-              <p className="mt-2 text-[9px] leading-snug text-amber-200/90">
-                Tu equipo declara un retraso alto. Para las lecciones de ritmo,
-                usa audífonos con cable.
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            onClick={start}
-            disabled={calibration.status === "listening"}
-            className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl border border-cyan-300/30 bg-cyan-300/[0.12] text-[13px] font-semibold text-cyan-50 transition-colors hover:bg-cyan-300/[0.18] disabled:opacity-50"
-          >
-            <Play size={16} fill="currentColor" />
-            {calibration.practiceMode ? "Empezar práctica" : "Empezar lección"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            start();
+          }}
+          disabled={calibration.status === "listening"}
+          className="neu-button neu-button--primary h-14 w-full max-w-[320px] text-[15px] disabled:opacity-50"
+        >
+          <Play size={16} fill="currentColor" />
+          {calibration.practiceMode ? "Empezar práctica" : "Empezar"}
+        </button>
       ) : (
         <button
           type="button"
@@ -578,38 +442,102 @@ export function RhythmCallResponse({
           disabled={!yourTurn}
           aria-label="Tocar el ritmo"
           className={cn(
-            "relative flex min-h-[132px] w-full touch-none select-none flex-col items-center justify-center gap-1 rounded-3xl border-2 transition-all duration-150",
+            "flex min-h-[168px] w-full touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border transition-all duration-150",
             yourTurn
-              ? "border-cyan-300/60 bg-cyan-300/[0.12] shadow-[0_0_40px_rgba(56,189,248,0.28)] active:scale-[0.985] active:bg-cyan-300/[0.22]"
-              : "border-white/[0.06] bg-white/[0.025] opacity-70",
+              ? "border-[#0B0F19] bg-[#0B0F19] text-white shadow-[0_14px_32px_rgba(11,15,25,0.22)] active:scale-[0.985]"
+              : "border-[#E2E8F0] bg-white/70 text-[#5B6B82] opacity-55",
           )}
         >
           <motion.span
             key={tapFlash}
-            initial={tapFlash ? { scale: 0.85 } : false}
+            initial={tapFlash ? { scale: 0.88 } : false}
             animate={{ scale: 1 }}
-            transition={{ duration: 0.14 }}
+            transition={{ duration: 0.12 }}
             className={cn(
-              "grid h-11 w-11 place-items-center rounded-full border",
-              yourTurn
-                ? "border-cyan-200/50 bg-cyan-200/10 text-cyan-100"
-                : "border-white/10 text-slate-500",
+              "grid h-12 w-12 place-items-center rounded-full",
+              yourTurn ? "bg-white/15 text-white" : "bg-[#F5F7FC] text-[#5B6B82]",
             )}
           >
-            <Hand size={21} strokeWidth={1.6} />
+            <Hand size={22} strokeWidth={1.7} />
           </motion.span>
-          <span
-            className={cn(
-              "text-[13px] font-bold",
-              yourTurn ? "text-cyan-50" : "text-slate-500",
-            )}
-          >
-            {yourTurn ? "TOCA AQUÍ" : "Tu turno llega pronto"}
-          </span>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            {yourTurn ? "Pad o barra espaciadora" : "Mientras tanto, escucha"}
+          <span className="text-[16px] font-bold">
+            {yourTurn ? "Tu turno · Toca aquí" : "Escucha…"}
           </span>
         </button>
+      )}
+
+      {/* Discreet calibration link at the bottom */}
+      {phase === "idle" && (
+        <div className="w-full pt-2 text-center">
+          <button
+            type="button"
+            onClick={() => setShowCalibration((value) => !value)}
+            className="text-[12px] font-medium text-[#5B6B82] underline-offset-4 hover:text-[#0F172A] hover:underline"
+          >
+            Calibrar latencia
+          </button>
+
+          {showCalibration && (
+            <div className="mt-3 rounded-3xl border border-[#E2E8F0] bg-white p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+              <p className="text-[12px] text-[#5B6B82]">{calibration.message}</p>
+              {calibration.status === "listening" ? (
+                <div className="mt-3 space-y-2.5">
+                  <div className="flex items-center gap-1.5">
+                    {Array.from({ length: CALIBRATION_CLICKS }, (_, index) => (
+                      <span
+                        key={index}
+                        className={cn(
+                          "h-1.5 flex-1 rounded-full transition-colors",
+                          index < calibration.taps.length
+                            ? "bg-[#2563EB]"
+                            : "bg-[#E2E8F0]",
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      calibration.tap();
+                    }}
+                    aria-label="Tocar el clic de calibración"
+                    className="flex min-h-[72px] w-full touch-none select-none items-center justify-center gap-2 rounded-2xl bg-[#0B0F19] text-[13px] font-bold text-white"
+                  >
+                    <Hand size={16} />
+                    TOCA CON EL CLIC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={calibration.cancel}
+                    className="w-full text-[12px] font-medium text-[#5B6B82]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={calibration.start}
+                    className="neu-button flex-1 text-[12px]"
+                  >
+                    {calibration.stored ? "Volver a calibrar" : "Calibrar (4 toques)"}
+                  </button>
+                  {calibration.stored && (
+                    <button
+                      type="button"
+                      onClick={calibration.reset}
+                      className="neu-button text-[12px] text-[#5B6B82]"
+                    >
+                      Restablecer
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <AnimatePresence>
@@ -619,14 +547,14 @@ export function RhythmCallResponse({
             initial={{ opacity: 0, y: 8, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.96 }}
-            className="pointer-events-none fixed inset-x-0 bottom-36 z-[80] flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-10 z-[80] flex justify-center px-4"
           >
             <span
               className={cn(
-                "rounded-full border px-4 py-2 text-[12px] font-bold shadow-lg backdrop-blur-xl",
+                "rounded-full border px-4 py-2 text-[13px] font-bold shadow-lg",
                 feedback.tone === "ok"
-                  ? "border-cyan-300/40 bg-[#0b1c30]/95 text-cyan-100"
-                  : "border-amber-300/30 bg-[#1a1408]/95 text-amber-100",
+                  ? "border-[#10B981]/30 bg-white text-[#0F172A]"
+                  : "border-amber-300 bg-amber-50 text-amber-900",
               )}
             >
               {feedback.label}
@@ -634,13 +562,6 @@ export function RhythmCallResponse({
           </motion.div>
         )}
       </AnimatePresence>
-
-      <p className="text-center text-[9px] text-slate-500">
-        Compás {Math.min(BARS, bar + 1)} de {BARS} · {drill.bpm} BPM
-        {compensation.source === "calibration"
-          ? " · Toque ajustado a este equipo"
-          : ""}
-      </p>
     </div>
   );
 }

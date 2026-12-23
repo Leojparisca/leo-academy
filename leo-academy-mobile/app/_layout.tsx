@@ -48,6 +48,6 @@ export default function RootLayout() {
     })();
     return () => { active = false; };
   }, [ready, entry, pathname, router]);
-  if (!ready) return <View style={{ flex: 1, backgroundColor: "#06080F", alignItems: "center", justifyContent: "center" }}><ActivityIndicator color="#38BDF8" /><Text style={{ color: "#F8FAFC", marginTop: 12 }}>Preparando tu progreso…</Text></View>;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#06080F" } }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: "#F5F7FC", alignItems: "center", justifyContent: "center" }}><ActivityIndicator color="#2563EB" /><Text style={{ color: "#0F172A", marginTop: 12 }}>Preparando tu progreso…</Text></View>;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#F5F7FC" } }} />;
 }

@@ -1,355 +1,240 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowUpRight,
-  Clock3,
-  Flame,
-  Quote,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAcademy } from "@/components/providers/academy-provider";
 import { CurriculumMap } from "@/components/curriculum/curriculum-map";
-import { ProgressRing } from "@/components/ui/progress-ring";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { LEVELS, SKILL_META, type Skill } from "@/lib/academy";
+import { LessonRunner } from "@/components/curriculum/lesson-runner";
+import {
+  CURRICULUM_TIERS,
+  nodesForLevel,
+  unlockedLevel,
+  type CurriculumNode,
+} from "@/data/curriculum";
+import { LEVELS } from "@/lib/academy";
 import { cn } from "@/lib/utils";
 
-const SKILL_ORDER: Skill[] = ["melody", "harmony", "rhythm"];
-const WEEK_LABELS = ["L", "M", "M", "J", "V", "S", "D"];
-
-function StatCell({
-  icon: Icon,
-  label,
-  value,
-  suffix,
-  accent,
-}: {
-  icon: typeof Clock3;
-  label: string;
-  value: string;
-  suffix?: string;
-  accent?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-1 px-1 py-2">
-      <Icon size={14} className={cn("opacity-80", accent ?? "text-sky-400")} />
-      <div className="flex items-baseline gap-0.5">
-        <span className="text-[20px] font-bold leading-none text-white">
-          {value}
-        </span>
-        {suffix && (
-          <span className="text-[10px] font-semibold text-slate-400">
-            {suffix}
-          </span>
-        )}
-      </div>
-      <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-slate-400">
-        {label}
-      </span>
-    </div>
-  );
-}
+const DAY_NAMES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
-  const { activeStudent, progress, skillScores } = useAcademy();
-  const reduceMotion = useReducedMotion();
+  const {
+    activeStudent,
+    progress,
+    curriculum,
+    offlineMode,
+    syncState,
+    progressState,
+    pendingSync,
+    hydrated,
+  } = useAcademy();
+  const [heroNode, setHeroNode] = useState<CurriculumNode | null>(null);
 
-  const currentLevel = Math.min(
-    Math.max(activeStudent?.currentLevel ?? 1, 1),
-    LEVELS.length,
+  const completedIds = useMemo(
+    () => new Set(curriculum.map((row) => row.nodeId)),
+    [curriculum],
   );
+
+  const localLevel = unlockedLevel(completedIds);
+  const teacherLevel = activeStudent
+    ? Math.min(CURRICULUM_TIERS.length, Math.max(1, activeStudent.currentLevel))
+    : 1;
+  const activeLevel = Math.max(localLevel, teacherLevel);
+
+  const nextNode = useMemo(() => {
+    for (const tier of CURRICULUM_TIERS) {
+      if (tier.level > activeLevel) break;
+      const pending = nodesForLevel(tier.level).find(
+        (node) => !completedIds.has(node.id),
+      );
+      if (pending) return pending;
+    }
+    return nodesForLevel(activeLevel)[0] ?? null;
+  }, [activeLevel, completedIds]);
+
   const currentProgress =
-    progress.find((row) => row.levelId === `level-0${currentLevel}`)?.progress ??
-    progress.find((row) => row.levelId === LEVELS[currentLevel - 1]?.id)?.progress ??
+    progress.find((row) => row.levelId === `level-0${activeLevel}`)?.progress ??
+    progress.find((row) => row.levelId === LEVELS[activeLevel - 1]?.id)?.progress ??
     0;
 
-  const overall = Math.round(
-    ((currentLevel - 1 + currentProgress / 100) / LEVELS.length) * 100,
-  );
-  const weeklyMinutes = activeStudent?.weeklyMinutes ?? 0;
-  const weeklyGoal = Math.max(1, activeStudent?.weeklyGoalMinutes ?? 90);
-  const weeklyPct = Math.min(100, Math.round((weeklyMinutes / weeklyGoal) * 100));
-  const dailyGoal = Math.max(5, Math.round(weeklyGoal / 7));
-  const todayMinutes = weeklyMinutes > 0 ? Math.min(dailyGoal, weeklyMinutes) : 0;
+  const levelNodes = nodesForLevel(activeLevel);
+  const levelCompletedCount = levelNodes.filter((n) =>
+    completedIds.has(n.id),
+  ).length;
+  const heroPct =
+    levelCompletedCount > 0
+      ? Math.round((levelCompletedCount / levelNodes.length) * 100)
+      : Math.max(8, currentProgress);
 
+  const weeklyMinutes = activeStudent?.weeklyMinutes ?? 0;
   const todayIndex = (new Date().getDay() + 6) % 7;
-  const activeDays = useMemo(() => {
-    const days = new Set<number>();
-    if (weeklyMinutes > 0) days.add(todayIndex);
+
+  const weekDays = useMemo(() => {
+    const today = new Date();
+    const active = new Set<number>();
+    if (weeklyMinutes > 0) active.add(todayIndex);
     const streak = Math.min(6, activeStudent?.streakDays ?? 0);
     for (let step = 1; step <= streak; step += 1) {
-      days.add((todayIndex - step + 7) % 7);
+      active.add((todayIndex - step + 7) % 7);
     }
-    return days;
-  }, [activeStudent?.streakDays, todayIndex, weeklyMinutes]);
-
-  const scores = useMemo(() => {
-    return SKILL_ORDER.map((skill) => {
-      const matching = skillScores.filter((score) => score.skill === skill);
-      // No invented baseline: a skill the student has never measured is 0.
-      const value =
-        matching.length > 0
-          ? Math.round(
-              matching.slice(-6).reduce((sum, row) => sum + row.score, 0) /
-                Math.min(6, matching.length),
-            )
-          : 0;
-      return { skill, value };
+    return DAY_NAMES.map((label, index) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() + (index - todayIndex));
+      return {
+        label,
+        dayNumber: date.getDate(),
+        active: active.has(index),
+        isToday: index === todayIndex,
+      };
     });
-  }, [skillScores]);
+  }, [activeStudent?.streakDays, todayIndex, weeklyMinutes]);
 
   if (!activeStudent) {
     return (
-      <section className="rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-6 backdrop-blur-xl">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-300/90">
+      <section className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
           Sin perfil activo
         </p>
-        <h1 className="mt-3 text-2xl font-bold leading-tight text-white">
+        <h1 className="mt-2 font-display text-2xl font-bold leading-tight text-[#0F172A]">
           Abre tu perfil para empezar.
         </h1>
-        <p className="mt-3 text-[13px] leading-relaxed text-slate-300">
+        <p className="mt-2 text-[13px] leading-relaxed text-[#5B6B82]">
           El profesor puede registrar el primer alumno desde su mesa.
         </p>
         <Link
           href="/profesor"
           className="neu-button neu-button--primary mt-5 w-full"
         >
-          Ir a la mesa del profesor
+          Ir al panel del profesor
         </Link>
       </section>
     );
   }
 
+  const isOfflineStatus =
+    offlineMode ||
+    syncState === "offline" ||
+    progressState === "error" ||
+    pendingSync > 0;
+  const statusLabel = isOfflineStatus
+    ? "Sin conexión · guardado aquí"
+    : hydrated
+      ? "Todo guardado"
+      : "Sincronizando…";
+
   return (
     <div className="space-y-6">
-      {/* Compact dashboard */}
-      <section aria-label="Resumen del alumno">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 flex-none place-items-center rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 text-[13px] font-bold text-white ring-2 ring-white/10">
-            {activeStudent.initials}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium text-slate-400">
-              Bienvenido de vuelta
-            </p>
-            <h1 className="truncate text-2xl font-bold leading-tight text-white">
-              Hola, {activeStudent.firstName}
-            </h1>
-          </div>
-          <span className="inline-flex flex-none items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-300/[0.08] px-3 py-2 text-[11px] font-bold text-amber-200">
-            <Flame size={13} fill="currentColor" strokeWidth={1.4} />
-            {activeStudent.streakDays} Días
-          </span>
+      {/* Minimal Header */}
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
+            Hola, {activeStudent.firstName}
+          </h1>
+          <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5B6B82]">
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                isOfflineStatus ? "bg-amber-500" : "bg-[#10B981]",
+              )}
+              aria-hidden
+            />
+            {statusLabel}
+          </p>
         </div>
 
-        <div className="mt-3 flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 backdrop-blur-xl">
-            <Clock3 size={12} className="text-sky-400" />
-            {todayMinutes}/{dailyGoal} min
-          </span>
-          <Link
-            href="/estudio"
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 px-4 py-2 text-[11px] font-bold text-white shadow-lg shadow-blue-500/25"
-          >
-            Continuar
-            <ArrowUpRight size={13} />
-          </Link>
-        </div>
-      </section>
+        <Link
+          href="/profesor"
+          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold text-[#5B6B82] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-colors hover:text-[#0F172A]"
+        >
+          <GraduationCap size={14} className="text-[#2563EB]" />
+          Profe
+        </Link>
+      </header>
 
-      {/* Weekly luminous strip */}
+      {/* 7-day Streak Strip */}
       <section
-        aria-label="Actividad de la semana"
-        className="rounded-3xl border border-white/[0.08] bg-[#0E1524]/70 px-4 py-3.5 backdrop-blur-xl"
+        aria-label="Racha semanal"
+        className="rounded-3xl border border-[#E2E8F0] bg-white px-3 py-3.5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-            Esta semana
-          </span>
-          <span className="text-[11px] font-semibold text-slate-300">
-            {weeklyMinutes}{" "}
-            <span className="text-slate-500">/ {weeklyGoal} min</span>
-          </span>
-        </div>
         <div className="grid grid-cols-7 gap-1">
-          {WEEK_LABELS.map((label, index) => {
-            const active = activeDays.has(index);
-            const today = index === todayIndex;
-            return (
-              <div
-                key={`${label}-${index}`}
-                className="flex flex-col items-center gap-2"
+          {weekDays.map((day) => (
+            <div
+              key={day.label}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-2xl py-1.5",
+                day.isToday && "bg-[#EAF1FF]",
+              )}
+            >
+              <span
+                className={cn(
+                  "text-[11px] font-medium",
+                  day.isToday ? "text-[#2563EB]" : "text-[#5B6B82]",
+                )}
               >
-                <span
-                  className={cn(
-                    "text-[10px] font-semibold",
-                    today ? "text-sky-300" : "text-slate-500",
-                  )}
-                >
-                  {label}
-                </span>
-                <span
-                  className={cn(
-                    "h-2.5 w-2.5 rounded-full transition-colors",
-                    active
-                      ? "bg-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.85)]"
-                      : "bg-white/10",
-                    today && !active && "ring-1 ring-sky-400/40",
-                  )}
-                />
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Vertical lesson path */}
-      <section aria-labelledby="sendero">
-        <SectionHeading
-          index="01"
-          title="El sendero"
-          meta={
-            <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              <span className="text-sky-300">{currentLevel}</span> de {LEVELS.length}
-              <Sparkles size={11} className="text-sky-400/70" />
-            </span>
-          }
-        />
-        <div className="mt-4">
-          <CurriculumMap teacherMode={teacherMode} />
-        </div>
-      </section>
-
-      {/* Study summary */}
-      <section
-        className="rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-4 backdrop-blur-xl"
-        aria-label="Resumen de estudio"
-      >
-        <div className="flex items-center gap-3">
-          <ProgressRing value={overall} size={70} caption="sendero" />
-          <div className="grid flex-1 grid-cols-3 divide-x divide-white/10">
-            <StatCell
-              icon={Clock3}
-              label="Semana"
-              value={String(weeklyMinutes)}
-              suffix="min"
-            />
-            <StatCell
-              icon={Target}
-              label="Precisión"
-              value={String(activeStudent.accuracy)}
-              suffix="%"
-              accent="text-cyan-300"
-            />
-            <StatCell
-              icon={Flame}
-              label="Racha"
-              value={String(activeStudent.streakDays)}
-              suffix="d"
-              accent="text-amber-300"
-            />
-          </div>
-        </div>
-        <div className="mt-3 border-t border-white/[0.07] pt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Meta semanal
-            </span>
-            <span className="text-[11px] font-semibold text-slate-300">
-              {weeklyPct}%
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${weeklyPct}%` }}
-              transition={{
-                duration: reduceMotion ? 0 : 1.1,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="h-full rounded-full bg-[linear-gradient(90deg,#0D6EFD,#38BDF8)] shadow-[0_0_12px_rgba(56,189,248,0.45)]"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Teacher note */}
-      <section aria-labelledby="lectura">
-        <SectionHeading
-          index="02"
-          title="Nota del profe"
-          className="mb-3"
-          meta={
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Nivel {String(currentLevel).padStart(2, "0")}
-            </span>
-          }
-        />
-        <figure className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-5 backdrop-blur-xl">
-          <Quote
-            size={40}
-            strokeWidth={0.9}
-            className="absolute right-4 top-4 text-white/[0.06]"
-            aria-hidden
-          />
-          <blockquote className="relative max-w-[290px] text-[15px] font-medium italic leading-relaxed text-slate-200">
-            “La precisión sin respiración es solo mecánica. Deja que el pulso
-            sostenga la frase y la mano izquierda cantará sola.”
-          </blockquote>
-
-          <div className="mt-4 space-y-2.5">
-            {scores.map(({ skill, value }) => {
-              const meta = SKILL_META[skill];
-              return (
-                <div key={skill}>
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                      {meta.label}
-                    </span>
-                    <span className="text-[11px] font-bold text-slate-200">
-                      {value}
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${value}%` }}
-                      transition={{
-                        duration: reduceMotion ? 0 : 1,
-                        delay: 0.3,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      className="h-full rounded-full"
-                      style={{
-                        background: `linear-gradient(90deg, #0D6EFD, ${meta.color})`,
-                        boxShadow: `0 0 10px ${meta.glow}`,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <figcaption className="mt-4 flex items-center gap-2.5 border-t border-white/[0.07] pt-3.5">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[linear-gradient(145deg,#1a63c7,#0a2f63)] text-[9px] font-bold text-white">
-              PL
-            </span>
-            <span>
-              <span className="block text-[12px] font-semibold text-slate-200">
-                Prof. Leo
+                {day.label}
               </span>
-              <span className="block text-[10px] text-slate-400">
-                Evaluación del nivel {String(currentLevel).padStart(2, "0")}
+              <span
+                className={cn(
+                  "text-[13px] font-bold tabular-nums",
+                  day.isToday ? "text-[#0F172A]" : "text-[#0F172A]/85",
+                )}
+              >
+                {day.dayNumber}
               </span>
-            </span>
-          </figcaption>
-        </figure>
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  day.active
+                    ? "bg-[#10B981]"
+                    : day.isToday
+                      ? "bg-[#2563EB]"
+                      : "bg-[#E2E8F0]",
+                )}
+                aria-hidden
+              />
+            </div>
+          ))}
+        </div>
       </section>
+
+      {/* Hero Practice Card */}
+      {nextNode && (
+        <section
+          aria-label="Tu siguiente práctica"
+          className="rounded-3xl border border-[#DBEAFE] bg-gradient-to-b from-[#EAF1FF] to-[#FFFFFF] p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#2563EB]">
+            Tu siguiente práctica
+          </p>
+          <h2 className="mt-1.5 font-display text-[22px] font-bold leading-snug text-[#0F172A]">
+            {nextNode.title}
+          </h2>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#DCEBFF]">
+            <div
+              className="h-full rounded-full bg-[#2563EB] transition-[width] duration-500"
+              style={{ width: `${heroPct}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setHeroNode(nextNode)}
+            className="neu-button neu-button--primary mt-5 w-full"
+          >
+            Empezar (2 min)
+          </button>
+        </section>
+      )}
+
+      {/* Level 1-5 Map */}
+      <CurriculumMap teacherMode={teacherMode} />
+
+      {heroNode && (
+        <LessonRunner
+          key={`hero-${heroNode.id}`}
+          node={heroNode}
+          onClose={() => setHeroNode(null)}
+        />
+      )}
     </div>
   );
 }

@@ -9,21 +9,21 @@ import { cn } from "@/lib/utils";
 const TONE = {
   info: {
     icon: Info,
-    color: "text-glow",
-    ring: "border-cyan-300/15",
-    glow: "0 0 34px rgba(56,189,248,0.08)",
+    color: "text-[#2563EB]",
+    ring: "border-[#DBEAFE]",
+    bg: "bg-[#EAF1FF]",
   },
   success: {
     icon: CheckCircle2,
-    color: "text-emerald-300",
-    ring: "border-emerald-300/15",
-    glow: "0 0 34px rgba(52,211,153,0.08)",
+    color: "text-[#10B981]",
+    ring: "border-emerald-200",
+    bg: "bg-emerald-50",
   },
   warning: {
     icon: Zap,
-    color: "text-ember",
-    ring: "border-ember/20",
-    glow: "0 0 34px rgba(242,180,92,0.1)",
+    color: "text-amber-600",
+    ring: "border-amber-200",
+    bg: "bg-amber-50",
   },
 } as const;
 
@@ -51,15 +51,15 @@ export function NeoToast() {
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 460, damping: 34 }}
             className={cn(
-              "neu-card pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-[18px] border p-3.5 pr-2.5",
+              "neu-card pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-3xl border p-3.5 pr-2.5",
               TONE[notice.tone].ring,
             )}
-            style={{ boxShadow: `8px 8px 18px #03070D, -6px -6px 16px rgba(30,95,180,0.1), ${TONE[notice.tone].glow}` }}
             role="status"
           >
             <span
               className={cn(
-                "mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-[9px] bg-white/[0.04]",
+                "mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full",
+                TONE[notice.tone].bg,
                 TONE[notice.tone].color,
               )}
             >
@@ -68,14 +68,14 @@ export function NeoToast() {
                 return <Icon size={15} strokeWidth={2} />;
               })()}
             </span>
-            <p className="min-w-0 flex-1 pt-1 text-[11.5px] leading-[1.45] text-ivory/90">
+            <p className="min-w-0 flex-1 pt-1 text-[12px] leading-[1.45] text-[#0F172A]">
               {notice.message}
             </p>
             <button
               type="button"
               onClick={dismissNotice}
               aria-label="Cerrar aviso"
-              className="grid h-7 w-7 flex-none place-items-center rounded-lg text-faint transition-colors hover:bg-white/5 hover:text-ivory"
+              className="grid h-7 w-7 flex-none place-items-center rounded-full text-[#5B6B82] transition-colors hover:bg-[#F5F7FC] hover:text-[#0F172A]"
             >
               <X size={13} />
             </button>
@@ -96,10 +96,10 @@ export function InlineNotice({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-[14px] border px-3 py-2.5 text-[10.5px] leading-relaxed",
-        tone === "info" && "border-cyan-300/10 bg-cyan-300/[0.035] text-muted",
-        tone === "warning" && "border-ember/15 bg-ember/[0.045] text-ember/90",
-        tone === "error" && "border-red-400/15 bg-red-400/[0.04] text-red-300/90",
+        "flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[12px] leading-relaxed",
+        tone === "info" && "border-[#DBEAFE] bg-[#EAF1FF] text-[#1E40AF]",
+        tone === "warning" && "border-amber-200 bg-amber-50 text-amber-800",
+        tone === "error" && "border-red-200 bg-red-50 text-red-700",
       )}
     >
       <TriangleAlert size={13} className="mt-0.5 flex-none opacity-80" />

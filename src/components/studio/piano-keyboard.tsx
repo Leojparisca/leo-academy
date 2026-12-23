@@ -192,8 +192,8 @@ export function PianoKeyboard({
   return (
     <div
       className={cn(
-        "piano-keybed relative flex w-full select-none gap-px rounded-[12px] bg-[#02060c] p-[3px] shadow-[inset_0_2px_10px_rgba(0,0,0,0.9)]",
-        immersive ? "h-full w-full" : "h-[176px] sm:h-[204px]",
+        "piano-keybed relative flex w-full select-none gap-[2px] rounded-2xl bg-[#E2E8F0] p-[2px]",
+        immersive ? "h-full w-full" : "min-h-[240px]",
       )}
       role="group"
       aria-label={`Teclado de piano, ${octaveWord(octaves)}`}
@@ -265,23 +265,13 @@ export function PianoKeyboard({
                     : octaves === 1
                       ? "text-[7.5px]"
                       : "text-[6px]",
-                  active ? "text-[#0a4a78]" : "text-[#56718c]",
-                  key.pc === 0 && "font-bold text-[#2e5a80]",
+                  active ? "text-[#2563EB]" : "text-[#5B6B82]",
+                  key.pc === 0 && "font-bold text-[#0F172A]",
                 )}
               >
                 {label}
               </span>
             )}
-            <span
-              aria-hidden
-              className={cn(
-                "mt-1 h-[3px] rounded-full transition-all duration-200",
-                octaves === 1 ? "w-3" : "w-2",
-                active
-                  ? "bg-[#0d6efd]/70 shadow-[0_0_7px_rgba(13,110,253,0.7)]"
-                  : "bg-[#aebfd3]/55",
-              )}
-            />
           </button>
         );
       })}
@@ -303,7 +293,7 @@ export function PianoKeyboard({
             className="piano-key-black group flex items-end justify-center pb-2.5"
             style={{
               left: `${left}%`,
-              width: `${width}%`,
+              width: octaves === 1 ? `clamp(28px, ${width}%, 32px)` : `${width}%`,
               transform: "translateX(-50%)",
             }}
             onPointerDown={(event) => begin(event, key.midi)}
@@ -312,23 +302,13 @@ export function PianoKeyboard({
             {label && octaves === 1 && (
               <span
                 className={cn(
-                  "pointer-events-none select-none pb-1 text-[6px] font-semibold tracking-[0.04em] transition-colors duration-200",
-                  active ? "text-cyan-100/90" : "text-white/35",
+                  "pointer-events-none select-none pb-1 text-[7px] font-semibold tracking-[0.04em] transition-colors duration-200",
+                  active ? "text-white" : "text-white/55",
                 )}
               >
                 {label}
               </span>
             )}
-            <span
-              aria-hidden
-              className={cn(
-                "pointer-events-none absolute bottom-1.5 left-1/2 h-[2px] -translate-x-1/2 rounded-full transition-all duration-200",
-                octaves === 1 ? "w-3" : "w-2",
-                active
-                  ? "bg-glow/80 shadow-[0_0_9px_rgba(56,189,248,0.9)]"
-                  : "bg-white/[0.09]",
-              )}
-            />
           </button>
         );
       })}

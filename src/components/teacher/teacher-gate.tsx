@@ -93,140 +93,126 @@ export function TeacherGate({ configured }: { configured: boolean }) {
   return (
     <div className="space-y-6">
       <header className="pt-4 text-center">
-        <div className="relative mx-auto mb-5 grid h-[84px] w-[84px] place-items-center rounded-full border border-white/10 bg-[#0E1524]/80 shadow-[0_0_70px_rgba(13,110,253,0.4)] backdrop-blur-xl">
-          <span
-            aria-hidden
-            className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_20%,rgba(56,189,248,0.22),transparent_65%)]"
-          />
-          <LockKeyhole size={28} strokeWidth={1.5} className="relative text-sky-300" />
+        <div className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full border border-[#E2E8F0] bg-white shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+          <LockKeyhole size={26} strokeWidth={1.7} className="text-[#2563EB]" />
         </div>
-        <p className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-4 py-1.5 text-[11px] font-medium text-slate-300 backdrop-blur-xl">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
-          Acceso privado
-        </p>
-        <h1 className="mt-4 text-[32px] font-bold leading-[1.05] tracking-[-0.03em] text-white">
-          La mesa del{" "}
-          <span className="text-sky-300">profesor</span>.
+        <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
+          Acceso del profesor
         </h1>
-        <p className="mt-2 text-[12px] text-slate-400">
-          Solo tú puedes abrir esta puerta.
+        <p className="mt-1.5 text-[13px] text-[#5B6B82]">
+          Introduce tu PIN de 4 dígitos.
         </p>
       </header>
 
-      <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-5 backdrop-blur-xl">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-royal/20 blur-3xl"
-        />
-        <div className="relative">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-              PIN del profesor
-            </span>
-            <span className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-slate-300">
-              <KeyRound size={10} />
-              4 dígitos
-            </span>
-          </div>
+      <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
+            PIN del profesor
+          </span>
+          <span className="flex items-center gap-1 rounded-full bg-[#EAF1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB]">
+            <KeyRound size={11} />
+            4 dígitos
+          </span>
+        </div>
 
-          <motion.div
-            animate={
-              status === "error"
-                ? { x: [0, -7, 7, -4, 4, 0] }
-                : { x: 0 }
-            }
-            transition={{ duration: 0.42 }}
-            className="mt-4 grid grid-cols-4 gap-2"
-          >
-            {[0, 1, 2, 3].map((index) => {
-              const filled = index < digits.length;
-              return (
+        <motion.div
+          animate={
+            status === "error"
+              ? { x: [0, -7, 7, -4, 4, 0] }
+              : { x: 0 }
+          }
+          transition={{ duration: 0.42 }}
+          className="mt-4 grid grid-cols-4 gap-2"
+        >
+          {[0, 1, 2, 3].map((index) => {
+            const filled = index < digits.length;
+            return (
+              <span
+                key={index}
+                className={cn(
+                  "grid h-[56px] place-items-center rounded-2xl border transition-all duration-200",
+                  filled
+                    ? status === "error"
+                      ? "border-red-300 bg-red-50"
+                      : "border-[#2563EB] bg-[#EAF1FF]"
+                    : "border-[#E2E8F0] bg-[#F5F7FC]",
+                  status === "checking" && filled && "animate-dot-pulse",
+                )}
+              >
                 <span
-                  key={index}
                   className={cn(
-                    "grid h-[58px] place-items-center rounded-2xl border transition-all duration-200",
+                    "h-3 w-3 rounded-full transition-all duration-200",
                     filled
                       ? status === "error"
-                        ? "border-red-400/40 bg-red-400/10 shadow-[0_0_15px_rgba(248,113,113,0.25)]"
-                        : "border-sky-400/50 bg-sky-400/[0.08] shadow-[0_0_15px_rgba(56,189,248,0.3)]"
-                      : "border-white/10 bg-white/[0.04]",
-                    status === "checking" && filled && "animate-dot-pulse",
+                        ? "bg-red-500"
+                        : "bg-[#2563EB]"
+                      : "bg-[#CBD5E1]",
                   )}
-                >
-                  <span
-                    className={cn(
-                      "h-3 w-3 rounded-full transition-all duration-200",
-                      filled
-                        ? status === "error"
-                          ? "bg-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
-                          : "bg-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.8)]"
-                        : "bg-white/10",
-                    )}
-                  />
-                </span>
-              );
-            })}
-          </motion.div>
+                />
+              </span>
+            );
+          })}
+        </motion.div>
 
-          <div className="mt-3 min-h-[18px] text-center" aria-live="polite">
-            {message ? (
-              <p className="text-[11px] font-medium text-red-300/90">{message}</p>
-            ) : status === "checking" ? (
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-sky-300">
-                Verificando…
-              </p>
-            ) : status === "success" ? (
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300/90">
-                Bienvenido, profe.
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-400">
-                Se abre al cuarto dígito.
-              </p>
-            )}
-          </div>
+        <div className="mt-3 min-h-[20px] text-center" aria-live="polite">
+          {message ? (
+            <p className="text-[12px] font-medium text-red-600">{message}</p>
+          ) : status === "checking" ? (
+            <p className="text-[12px] font-semibold text-[#2563EB]">
+              Verificando…
+            </p>
+          ) : status === "success" ? (
+            <p className="text-[12px] font-semibold text-[#10B981]">
+              Bienvenido, profe.
+            </p>
+          ) : (
+            <p className="text-[12px] text-[#5B6B82]">
+              Se abre al cuarto dígito.
+            </p>
+          )}
+        </div>
 
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {KEYS.map((key) => {
-              if (key === "bio") {
-                return (
-                  <div
-                    key={key}
-                    aria-hidden
-                    className="flex h-[58px] items-center justify-center text-white/[0.09]"
-                  >
-                    <Fingerprint size={22} strokeWidth={1} />
-                  </div>
-                );
-              }
-              const isDelete = key === "del";
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {KEYS.map((key) => {
+            if (key === "bio") {
               return (
-                <motion.button
+                <div
                   key={key}
-                  type="button"
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => press(key)}
-                  disabled={!configured || status === "checking"}
-                  aria-label={isDelete ? "Borrar último dígito" : `Dígito ${key}`}
-                  className={cn(
-                    "h-[58px] rounded-2xl border border-white/[0.08] bg-white/[0.05] p-0 text-[22px] font-bold text-white transition-colors hover:bg-white/[0.08] active:bg-white/[0.11]",
-                    isDelete && "text-slate-300",
-                    !configured && "opacity-40",
-                  )}
+                  aria-hidden
+                  className="flex h-[56px] items-center justify-center text-[#CBD5E1]"
                 >
-                  {isDelete ? <Delete size={19} strokeWidth={1.8} /> : key}
-                </motion.button>
+                  <Fingerprint size={22} strokeWidth={1.2} />
+                </div>
               );
-            })}
-          </div>
+            }
+            const isDelete = key === "del";
+            return (
+              <motion.button
+                key={key}
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => press(key)}
+                disabled={!configured || status === "checking"}
+                aria-label={isDelete ? "Borrar último dígito" : `Dígito ${key}`}
+                className={cn(
+                  "h-[56px] rounded-2xl border border-[#E2E8F0] bg-[#F5F7FC] text-[22px] font-bold text-[#0F172A] transition-colors hover:bg-[#EAF1FF] active:bg-[#DBEAFE]",
+                  isDelete && "text-[#5B6B82]",
+                  !configured && "opacity-40",
+                )}
+              >
+                {isDelete ? <Delete size={19} strokeWidth={1.8} /> : key}
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 
       {!configured && (
         <InlineNotice tone="warning">
           El PIN no está configurado en el servidor. Define{" "}
-          <span className="font-semibold">TEACHER_PIN</span> (4 dígitos) en
-          <span className="font-semibold"> .env.local</span> y reinicia la app.
+          <span className="font-semibold">TEACHER_PIN</span> (4 dígitos) y{" "}
+          <span className="font-semibold">TEACHER_SESSION_SECRET</span> en las
+          variables de entorno.
         </InlineNotice>
       )}
 
@@ -235,7 +221,7 @@ export function TeacherGate({ configured }: { configured: boolean }) {
           type="button"
           onClick={() => setShowHint((value) => !value)}
           aria-expanded={showHint}
-          className="rounded-full px-3 py-2 text-[11px] font-medium text-slate-400 transition-colors hover:text-white"
+          className="rounded-full px-3 py-2 text-[12px] font-medium text-[#5B6B82] transition-colors hover:text-[#0F172A]"
         >
           ¿Olvidaste tu PIN de Profesor?
         </button>
@@ -248,9 +234,9 @@ export function TeacherGate({ configured }: { configured: boolean }) {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <p className="mx-auto mt-2 max-w-[300px] rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-3 text-[11px] leading-relaxed text-slate-300">
+              <p className="mx-auto mt-2 max-w-[300px] rounded-2xl border border-[#E2E8F0] bg-white px-3.5 py-3 text-[12px] leading-relaxed text-[#5B6B82]">
                 Si olvidaste tu PIN de acceso, cámbialo en las variables de
-                entorno de tu servidor o contacta al administrador
+                entorno de tu servidor o contacta al administrador.
               </p>
             </motion.div>
           )}
@@ -258,9 +244,9 @@ export function TeacherGate({ configured }: { configured: boolean }) {
       </div>
 
       <div className="flex justify-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5 text-[10px] text-slate-400">
-          <ShieldCheck size={11} className="text-sky-400/70" />
-          Verificado en el servidor · Cookie privada
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-[11px] font-medium text-[#5B6B82]">
+          <ShieldCheck size={12} className="text-[#10B981]" />
+          Verificado en el servidor
         </span>
       </div>
     </div>

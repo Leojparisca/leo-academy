@@ -41,14 +41,14 @@ export function AudioGuard() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -8, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 420, damping: 32 }}
-          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+11.5rem)] z-[45] mx-auto flex w-[min(92vw,410px)] items-start gap-2.5 rounded-[16px] border border-ember/25 bg-[#170f08]/95 p-3 pr-2 shadow-[8px_8px_18px_#03070D,-6px_-6px_16px_rgba(30,95,180,0.08),0_0_30px_rgba(242,180,92,0.1)] backdrop-blur-md"
+          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+5.5rem)] z-[45] mx-auto flex w-[min(92vw,410px)] items-start gap-2.5 rounded-2xl border border-amber-200 bg-white p-3 pr-2 shadow-[0_10px_30px_rgba(15,23,42,0.10)]"
           role="status"
           aria-live="polite"
         >
-          <span className="mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-[9px] bg-ember/[0.08] text-ember">
+          <span className="mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full bg-amber-50 text-amber-600">
             <VolumeX size={15} />
           </span>
-          <p className="min-w-0 flex-1 pt-0.5 text-[10.5px] leading-[1.5] text-ivory/90">
+          <p className="min-w-0 flex-1 pt-0.5 text-[11px] leading-[1.5] text-[#0F172A]">
             <span aria-hidden>🔇</span> Audio silenciado. Revisa el volumen
             multimedia o el botón de silencio de tu teléfono.
           </p>
@@ -56,7 +56,7 @@ export function AudioGuard() {
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Cerrar aviso de audio"
-            className="grid h-7 w-7 flex-none place-items-center rounded-lg text-faint transition-colors hover:bg-white/5 hover:text-ivory"
+            className="grid h-7 w-7 flex-none place-items-center rounded-full text-[#5B6B82] transition-colors hover:bg-[#F5F7FC] hover:text-[#0F172A]"
           >
             <X size={13} />
           </button>

@@ -53,7 +53,7 @@ export function ProgressRing({
           cy="50"
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.055)"
+          stroke="#E2E8F0"
           strokeWidth={stroke}
         />
         <circle
@@ -61,7 +61,7 @@ export function ProgressRing({
           cy="50"
           r={radius}
           fill="none"
-          stroke="rgba(56,189,248,0.08)"
+          stroke="#DBEAFE"
           strokeWidth={stroke + 4}
           strokeDasharray={`${circumference * 0.32} ${circumference}`}
           strokeDashoffset={offset - circumference * 0.06}
@@ -80,7 +80,7 @@ export function ProgressRing({
           initial={{ strokeDashoffset: reduceMotion ? offset : circumference }}
           animate={{ strokeDashoffset: offset }}
           transition={{ duration: 1.45, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-          style={{ filter: "drop-shadow(0 0 5px rgba(56,189,248,0.45))" }}
+          style={{ filter: "drop-shadow(0 2px 6px rgba(37,99,235,0.22))" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

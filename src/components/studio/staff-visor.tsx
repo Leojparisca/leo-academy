@@ -1,5 +1,6 @@
 "use client";
 
+import { Maximize2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { BassClef, TrebleClef } from "@/components/studio/clefs";
 import {
@@ -178,47 +179,12 @@ function StaffSvg({
       role="img"
       aria-label="Pentagrama en clave de sol y fa con las notas que estás tocando"
     >
-      <defs>
-        <radialGradient id="visorGlow" cx="62%" cy="18%" r="74%">
-          <stop offset="0%" stopColor="#0d3f76" stopOpacity="0.45" />
-          <stop offset="55%" stopColor="#07182b" stopOpacity="0.25" />
-          <stop offset="100%" stopColor="#030a12" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient
-          id="staffLine"
-          gradientUnits="userSpaceOnUse"
-          x1="32"
-          x2="322"
-          y1="0"
-          y2="0"
-        >
-          <stop offset="0%" stopColor="#8fa6c4" stopOpacity="0" />
-          <stop offset="14%" stopColor="#8fa6c4" stopOpacity="0.34" />
-          <stop offset="86%" stopColor="#8fa6c4" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#8fa6c4" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id="noteCore" cx="38%" cy="30%" r="74%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="58%" stopColor="#dff4ff" />
-          <stop offset="100%" stopColor="#7cc8f8" />
-        </radialGradient>
-        <filter id="noteGlow" x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="2.1" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      <rect x="0" y="0" width={W} height={H} rx="14" fill="#040b13" />
-      <rect x="0" y="0" width={W} height={H} rx="14" fill="url(#visorGlow)" />
+      <rect x="0" y="0" width={W} height={H} rx="14" fill="#FFFFFF" />
 
       <path
         d="M 27 46 C 18 52 17 64 20 76 C 23 88 15 96 11 102 C 15 108 23 116 20 128 C 17 140 18 152 27 158"
         fill="none"
-        stroke="#8fa6c4"
-        strokeOpacity="0.34"
+        stroke="#CBD5E1"
         strokeWidth="1.5"
         strokeLinecap="round"
       />
@@ -231,16 +197,16 @@ function StaffSvg({
             x2="322"
             y1={staff.top + line * 8}
             y2={staff.top + line * 8}
-            stroke="url(#staffLine)"
-            strokeWidth="0.8"
+            stroke="#CBD5E1"
+            strokeWidth="0.9"
           />
         )),
       )}
 
       <g
         className={cn(
-          "transition-colors duration-500",
-          trebleActive ? "text-[#cfe9ff]" : "text-[#6f89a8]",
+          "transition-colors duration-300",
+          trebleActive ? "text-[#2563EB]" : "text-[#94A3B8]",
         )}
       >
         <TrebleClef
@@ -252,8 +218,8 @@ function StaffSvg({
       </g>
       <g
         className={cn(
-          "transition-colors duration-500",
-          bassActive ? "text-[#cfe9ff]" : "text-[#6f89a8]",
+          "transition-colors duration-300",
+          bassActive ? "text-[#2563EB]" : "text-[#94A3B8]",
         )}
       >
         <BassClef
@@ -269,8 +235,8 @@ function StaffSvg({
         x2={NOTE_X}
         y1="40"
         y2="164"
-        stroke="#38bdf8"
-        strokeOpacity="0.12"
+        stroke="#2563EB"
+        strokeOpacity="0.14"
         strokeDasharray="2 5"
       />
 
@@ -279,10 +245,10 @@ function StaffSvg({
           x="180"
           y="105"
           textAnchor="middle"
-          fontSize="6.6"
-          letterSpacing="2.4"
-          fill="#5d7492"
-          fillOpacity="0.75"
+          fontSize="7.5"
+          fontWeight="600"
+          letterSpacing="2"
+          fill="#94A3B8"
         >
           TOCA UNA TECLA
         </text>
@@ -302,9 +268,9 @@ function StaffSvg({
                 x2={note.x + 11}
                 y1={line}
                 y2={line}
-                stroke="#8fa6c4"
-                strokeOpacity={isGhost ? 0.22 : 0.55}
-                strokeWidth="0.8"
+                stroke="#CBD5E1"
+                strokeOpacity={isGhost ? 0.5 : 1}
+                strokeWidth="0.9"
               />
             ))}
             {note.sharp && (
@@ -312,8 +278,8 @@ function StaffSvg({
                 x={note.x - 15.5}
                 y={note.y + 3.4}
                 fontSize="10"
-                fill={isGhost ? "#8fa6c4" : "#cfe9ff"}
-                fillOpacity={isGhost ? 0.28 : 0.82}
+                fill="#2563EB"
+                fillOpacity={isGhost ? 0.3 : 0.9}
                 fontFamily="serif"
               >
                 ♯
@@ -325,11 +291,8 @@ function StaffSvg({
               rx="5.4"
               ry="4"
               transform={`rotate(-18 ${note.x} ${note.y})`}
-              fill="url(#noteCore)"
-              stroke="#38bdf8"
-              strokeWidth="0.7"
-              filter={isGhost ? undefined : "url(#noteGlow)"}
-              opacity={isGhost ? 0.24 : 1}
+              fill="#2563EB"
+              opacity={isGhost ? 0.28 : 1}
             />
           </g>
         );
@@ -345,9 +308,9 @@ function StaffSvg({
             x2={stem.x}
             y1={stem.from}
             y2={stem.to}
-            stroke="#dff4ff"
-            strokeOpacity={isGhost ? 0.2 : 0.62}
-            strokeWidth="1.1"
+            stroke="#2563EB"
+            strokeOpacity={isGhost ? 0.28 : 0.9}
+            strokeWidth="1.2"
             strokeLinecap="round"
           />
         );
@@ -425,9 +388,9 @@ function Spectrum({
         const x = index * (width / bars);
         const y = height - barHeight;
         const gradient = context.createLinearGradient(0, height, 0, y);
-        gradient.addColorStop(0, "rgba(13,110,253,0.32)");
-        gradient.addColorStop(0.55, "rgba(56,189,248,0.72)");
-        gradient.addColorStop(1, "rgba(224,247,255,0.95)");
+        gradient.addColorStop(0, "rgba(37,99,235,0.28)");
+        gradient.addColorStop(0.55, "rgba(37,99,235,0.68)");
+        gradient.addColorStop(1, "rgba(37,99,235,0.95)");
         context.fillStyle = gradient;
         if (typeof context.roundRect === "function") {
           context.beginPath();
@@ -459,6 +422,7 @@ export function StaffVisor({
   ready,
   lastHarmony,
   fingering = false,
+  onFullscreen,
 }: {
   activeMidis: number[];
   ghostMidis?: number[];
@@ -467,6 +431,7 @@ export function StaffVisor({
   ready: boolean;
   lastHarmony: HarmonyAnalysis | null;
   fingering?: boolean;
+  onFullscreen?: () => void;
 }) {
   const harmony = useMemo(() => analyzeHarmony(activeMidis), [activeMidis]);
   const silent = harmony.kind === "silence";
@@ -521,116 +486,97 @@ export function StaffVisor({
 
   return (
     <section
-      className="staff-visor relative overflow-hidden rounded-[28px] px-4 pb-4 pt-4"
+      className="staff-visor relative overflow-hidden rounded-3xl px-4 pb-4 pt-4"
       aria-label="Visor armónico en tiempo real"
     >
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.9)]" />
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-            Visor armónico
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-slate-400">
-          {ready ? "Audio listo" : "Toca para sonar"}
           <span
             className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              ready ? "bg-sky-400 shadow-[0_0_6px_#38BDF8]" : "bg-white/25",
+              "h-2 w-2 rounded-full",
+              ready ? "bg-[#10B981]" : "bg-[#2563EB]",
             )}
           />
-        </span>
+          <p className="text-[11px] font-semibold text-[#5B6B82]">
+            {silent && shown ? "Último acorde" : "Visor armónico"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {rootLabel && (
+            <span className="rounded-full bg-[#EAF1FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#2563EB]">
+              {rootLabel}
+            </span>
+          )}
+          {onFullscreen && (
+            <button
+              type="button"
+              onClick={onFullscreen}
+              aria-label="Pantalla completa horizontal"
+              title="Pantalla completa"
+              className="grid h-8 w-8 place-items-center rounded-full border border-[#E2E8F0] bg-[#F5F7FC] text-[#0F172A] transition-colors hover:bg-[#EAF1FF]"
+            >
+              <Maximize2 size={14} />
+            </button>
+          )}
+        </div>
       </header>
 
-      <div className="mt-3 flex items-start justify-between gap-3">
+      <div className="mt-2.5 flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex min-h-[18px] flex-wrap items-center gap-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-              {silent && shown ? "Último acorde" : "Acorde detectado"}
-            </p>
-            {rootLabel && (
-              <span className="rounded-full border border-sky-400/25 bg-sky-400/[0.08] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-sky-300">
-                {rootLabel}
-              </span>
-            )}
-          </div>
           <p
             className={cn(
-              "mt-1.5 truncate text-3xl font-bold leading-none tracking-[-0.02em] transition-opacity duration-300",
-              silent && shown ? "text-slate-400" : "text-white",
+              "truncate font-display text-[26px] font-bold leading-none tracking-[-0.02em]",
+              silent && shown ? "text-[#5B6B82]" : "text-[#0F172A]",
             )}
           >
             {headline}
           </p>
-          <p className="mt-2 truncate text-[12px] leading-tight text-slate-300">
+          <p className="mt-1.5 truncate text-[12px] text-[#5B6B82]">
             {detail}
           </p>
         </div>
 
-        <div className="w-[70px] flex-none">
-          <p className="text-right text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-            Espectro
-          </p>
-          <div className="mt-1 h-[46px] w-full">
-            <Spectrum analyser={analyser} live={live} />
-          </div>
+        <div className="h-[38px] w-[64px] flex-none">
+          <Spectrum analyser={analyser} live={live} />
         </div>
       </div>
 
-      <div className="mt-3 flex min-h-[32px] flex-wrap items-center gap-1.5">
-        {noteChips.length > 0 ? (
-          noteChips.map((note, index) => (
+      {noteChips.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {noteChips.map((note, index) => (
             <span
               key={`${note}-${index}`}
               className={cn(
-                "rounded-full border border-white/[0.1] bg-white/[0.06] px-3 py-1 text-[12px] font-semibold tracking-[0.02em]",
-                silent ? "text-slate-400" : "text-slate-100",
+                "rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-0.5 text-[11px] font-semibold",
+                silent ? "text-[#5B6B82]" : "text-[#0F172A]",
               )}
             >
               {note}
             </span>
-          ))
-        ) : (
-          <span className="text-[11px] text-slate-400">
-            Toca un acorde de 3 o 4 notas
-          </span>
-        )}
-        {intervalChips.map((chip, index) => (
-          <span
-            key={`${chip}-${index}`}
-            className="rounded-full bg-royal/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em] text-sky-200"
-          >
-            {chip}
-          </span>
-        ))}
-      </div>
-
-      {fingering && (
-        <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-sky-400/20 bg-sky-400/[0.06] px-3 py-2">
-          <span className="flex items-center gap-1">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-sky-400/25 text-[10px] font-bold text-sky-100">
-              1
+          ))}
+          {intervalChips.map((chip, index) => (
+            <span
+              key={`${chip}-${index}`}
+              className="rounded-full bg-[#EAF1FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB]"
+            >
+              {chip}
             </span>
-            <span className="text-[10px] font-semibold text-slate-200">Pulgar</span>
-          </span>
-          <span className="text-slate-500">·</span>
-          <span className="flex items-center gap-1">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-sky-400/25 text-[10px] font-bold text-sky-100">
-              3
-            </span>
-            <span className="text-[10px] font-semibold text-slate-200">Medio</span>
-          </span>
-          <span className="text-slate-500">·</span>
-          <span className="flex items-center gap-1">
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-sky-400/25 text-[10px] font-bold text-sky-100">
-              5
-            </span>
-            <span className="text-[10px] font-semibold text-slate-200">Meñique</span>
-          </span>
+          ))}
         </div>
       )}
 
-      <div className="staff-glass mt-3 overflow-hidden rounded-2xl border border-white/[0.06]">
+      {fingering && (
+        <div className="mt-2.5 flex items-center justify-center gap-2 rounded-2xl bg-[#EAF1FF] px-3 py-1.5 text-[11px] font-semibold text-[#2563EB]">
+          <span>1 Pulgar</span>
+          <span>·</span>
+          <span>3 Medio</span>
+          <span>·</span>
+          <span>5 Meñique</span>
+        </div>
+      )}
+
+      <div className="staff-glass mt-3 overflow-hidden rounded-2xl border border-[#E2E8F0]">
         <StaffSvg activeMidis={activeMidis} ghostMidis={ghostMidis} />
       </div>
     </section>

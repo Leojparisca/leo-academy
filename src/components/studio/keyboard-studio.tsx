@@ -541,243 +541,140 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
         ready={audio.ready}
         lastHarmony={lastHarmony}
         fingering={fingering}
+        onFullscreen={() => void enterImmersive()}
       />
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0E1524]/80 p-1.5 backdrop-blur-xl">
-        <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto">
-          <label className="relative flex h-10 flex-none items-center gap-1.5 rounded-full bg-white/[0.06] pl-3 pr-2">
-            <Piano size={14} className="text-sky-400" />
-            <select
-              value={preset}
-              onChange={(event) => setPreset(event.target.value as EnginePreset)}
-              aria-label="Sonido del piano"
-              className="appearance-none bg-transparent pr-4 text-[11px] font-semibold text-white outline-none"
-            >
-              <option value="grand" className="bg-[#0E1524]">
-                Grand Piano
-              </option>
-              <option value="rhodes" className="bg-[#0E1524]">
-                Rhodes
-              </option>
-              <option value="glass" className="bg-[#0E1524]">
-                Cristal
-              </option>
-            </select>
-            <ChevronDown
-              size={12}
-              className="pointer-events-none absolute right-2 text-slate-400"
-            />
-          </label>
-
-          <div className="flex h-10 flex-none items-center rounded-full bg-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => changeOctave(-1)}
-              disabled={octave <= 2}
-              aria-label="Bajar una octava"
-              className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
-            >
-              <Minus size={13} />
-            </button>
-            <span className="min-w-[38px] text-center text-[10px] font-bold tracking-[0.02em] text-white">
-              OCT {octave}
-            </span>
-            <button
-              type="button"
-              onClick={() => changeOctave(1)}
-              disabled={octave >= 6}
-              aria-label="Subir una octava"
-              className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
-            >
-              <Plus size={13} />
-            </button>
-          </div>
-
+      {/* Single compact row for octave and timbre (Grand · Rhodes) */}
+      <div className="flex items-center justify-between gap-2 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setFingering((value) => !value)}
-            aria-pressed={fingering}
-            aria-label="Modo Molde / Digitación"
-            title="Modo Molde / Digitación · 1-3-5"
-            className={cn(
-              "flex h-10 flex-none items-center gap-1.5 rounded-full px-3 text-[10px] font-bold transition-colors",
-              fingering
-                ? "bg-sky-400/20 text-sky-200 ring-1 ring-sky-400/40"
-                : "bg-white/[0.06] text-slate-300",
-            )}
+            onClick={() => changeOctave(-1)}
+            disabled={octave <= 2}
+            aria-label="Bajar una octava"
+            className="grid h-8 w-8 place-items-center rounded-full bg-[#F5F7FC] text-[#0F172A] transition-colors hover:bg-[#EAF1FF] disabled:opacity-35"
           >
-            <Hand size={13} />
-            1·3·5
+            <Minus size={13} />
           </button>
-
+          <span className="min-w-[48px] text-center text-[12px] font-bold text-[#0F172A]">
+            Oct {octave}
+          </span>
           <button
             type="button"
-            onClick={() => void enterImmersive()}
-            aria-label="Pantalla completa"
-            title="Pantalla completa"
-            className="grid h-10 w-10 flex-none place-items-center rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 text-white shadow-lg shadow-blue-500/30 transition-transform active:scale-95"
+            onClick={() => changeOctave(1)}
+            disabled={octave >= 6}
+            aria-label="Subir una octava"
+            className="grid h-8 w-8 place-items-center rounded-full bg-[#F5F7FC] text-[#0F172A] transition-colors hover:bg-[#EAF1FF] disabled:opacity-35"
           >
-            <Maximize2 size={15} />
+            <Plus size={13} />
           </button>
+        </div>
 
-          <label className="relative flex h-10 flex-none items-center rounded-full bg-white/[0.06] pl-3 pr-2">
+        <div className="flex items-center gap-1 rounded-full bg-[#F5F7FC] p-0.5">
+          {[
+            { id: "grand" as const, label: "Grand" },
+            { id: "rhodes" as const, label: "Rhodes" },
+          ].map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setPreset(option.id)}
+              aria-pressed={preset === option.id}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                preset === option.id
+                  ? "bg-white text-[#2563EB] shadow-sm"
+                  : "text-[#5B6B82] hover:text-[#0F172A]",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSustain((value) => !value)}
+          aria-pressed={sustain}
+          aria-label="Pedal de sustain"
+          className={cn(
+            "flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-colors",
+            sustain
+              ? "bg-[#EAF1FF] text-[#2563EB]"
+              : "bg-[#F5F7FC] text-[#5B6B82]",
+          )}
+        >
+          <Waves size={12} />
+          Pedal
+        </button>
+      </div>
+
+      <div className="keyboard-stage rounded-3xl p-2.5">
+        <PianoKeyboard
+          startMidi={startMidi}
+          octaves={octaves}
+          naming={naming}
+          activeMidis={activeMidis}
+          onPress={press}
+          onRelease={release}
+          fingering={fingering}
+        />
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFingering((value) => !value)}
+              aria-pressed={fingering}
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                fingering
+                  ? "bg-[#EAF1FF] text-[#2563EB]"
+                  : "bg-[#F5F7FC] text-[#5B6B82]",
+              )}
+            >
+              1·3·5
+            </button>
+
             <select
               value={naming}
               onChange={(event) => setNaming(event.target.value as NamingMode)}
               aria-label="Nomenclatura de las notas"
-              className="max-w-[74px] appearance-none truncate bg-transparent pr-4 text-[10px] font-semibold text-white outline-none"
+              className="rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
             >
               {NAMING_OPTIONS.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                  className="bg-[#0E1524]"
-                >
+                <option key={option.id} value={option.id}>
                   {option.label}
                 </option>
               ))}
             </select>
-            <ChevronDown
-              size={12}
-              className="pointer-events-none absolute right-2 text-slate-400"
-            />
-          </label>
 
-          <label className="relative flex h-10 flex-none items-center rounded-full bg-white/[0.06] pl-3 pr-2">
             <select
               value={view}
               onChange={(event) => changeView(event.target.value as ViewMode)}
               aria-label="Vista del teclado"
-              className="max-w-[62px] appearance-none bg-transparent pr-4 text-[10px] font-semibold text-white outline-none"
+              className="rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] outline-none"
             >
               {VIEW_OPTIONS.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                  className="bg-[#0E1524]"
-                >
+                <option key={option.id} value={option.id}>
                   {option.label}
                 </option>
               ))}
             </select>
-            <ChevronDown
-              size={12}
-              className="pointer-events-none absolute right-2 text-slate-400"
-            />
-          </label>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2.5 px-1">
-        <span className="flex-none text-[10px] font-semibold text-slate-400">
-          Próximo minuto
-        </span>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-          <div
-            className="h-full rounded-full bg-[linear-gradient(90deg,#0D6EFD,#38BDF8)] shadow-[0_0_10px_rgba(56,189,248,0.6)] transition-[width] duration-500"
-            style={{ width: `${((seconds % 60) / 60) * 100}%` }}
-          />
-        </div>
-        <span className="w-9 flex-none text-right text-[10px] font-bold tabular-nums text-sky-300">
-          {60 - (seconds % 60)}s
-        </span>
-      </div>
-
-      <div className="keyboard-stage neu-card relative rounded-[26px] p-3">
-        <span className="keyboard-screw left-1.5 top-1.5" aria-hidden />
-        <span className="keyboard-screw right-1.5 top-1.5" aria-hidden />
-        <span className="keyboard-screw bottom-1.5 left-1.5" aria-hidden />
-        <span className="keyboard-screw bottom-1.5 right-1.5" aria-hidden />
-
-        <div className="relative flex items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 flex-none rounded-full transition-all duration-500",
-                audio.ready
-                  ? "bg-cyan-300 shadow-[0_0_8px_rgba(56,189,248,0.8)]"
-                  : "bg-white/15",
-              )}
-            />
-            <span className="truncate text-[7px] font-semibold uppercase tracking-[0.24em] text-faint/85">
-              Sapphire Keys
-            </span>
-            <span className="hidden text-[6px] font-semibold uppercase tracking-[0.14em] text-faint/45 min-[370px]:inline">
-              · {octaveWord(octaves)}
-            </span>
           </div>
-          <div className="flex flex-none items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void midi.connect()}
-              disabled={!midi.supported}
-              title={midiLabel}
-              className={cn(
-                "flex items-center gap-1 rounded-full border border-white/[0.06] bg-black/20 px-2 py-1 text-[5.5px] font-semibold uppercase tracking-[0.1em] transition-colors hover:border-white/10 disabled:opacity-60",
-                midiTone,
-              )}
-            >
-              <span
-                className={cn(
-                  "h-1 w-1 rounded-full",
-                  midi.status === "ready" ? "bg-cyan-300" : "bg-current",
-                )}
-              />
-              <span className="max-w-[74px] truncate">
-                {midi.status === "ready" ? midiLabel : "MIDI"}
-              </span>
-            </button>
-          </div>
-        </div>
 
-        <div className="piano-frame neu-inset relative mt-2 overflow-hidden rounded-[18px] p-2">
-          <div className="keyboard-felt" aria-hidden />
-          <div className="keyboard-ledge" aria-hidden />
-          <PianoKeyboard
-            startMidi={startMidi}
-            octaves={octaves}
-            naming={naming}
-            activeMidis={activeMidis}
-            onPress={press}
-            onRelease={release}
-            fingering={fingering}
-          />
-        </div>
-
-        <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
           <button
             type="button"
-            onClick={() => setSustain((value) => !value)}
-            aria-pressed={sustain}
+            onClick={() => void midi.connect()}
+            disabled={!midi.supported}
+            title={midiLabel}
             className={cn(
-              "flex h-9 items-center gap-1.5 rounded-full px-3 text-[10px] font-semibold transition-colors",
-              sustain
-                ? "bg-sky-400/20 text-sky-200 ring-1 ring-sky-400/40"
-                : "bg-white/[0.06] text-slate-300",
+              "rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1 text-[10px] font-semibold disabled:opacity-50",
+              midi.status === "ready" ? "text-[#10B981]" : "text-[#5B6B82]",
             )}
           >
-            <Waves size={13} />
-            Pedal
+            {midi.status === "ready" ? midiLabel : "MIDI"}
           </button>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            {presetLabel}
-          </span>
-        </div>
-
-        <div className="mt-2 flex items-center gap-2.5 px-1">
-          <Volume2 size={12} className="flex-none text-faint" />
-          <input
-            className="range-neu h-[6px]"
-            type="range"
-            min={0}
-            max={100}
-            value={volume}
-            onChange={(event) => setVolume(Number(event.target.value))}
-            aria-label="Volumen del sintetizador"
-          />
-          <span className="w-7 flex-none text-right text-[8px] font-semibold tabular-nums text-faint">
-            {volume}%
-          </span>
         </div>
       </div>
 
@@ -785,7 +682,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
         mounted &&
         createPortal(
           <div
-            className="piano-fullscreen fixed inset-0 z-[100] h-[100dvh] w-[100dvw] overflow-hidden bg-[#050B14]"
+            className="piano-fullscreen fixed inset-0 z-[100] h-[100dvh] w-[100dvw] overflow-hidden bg-[#F5F7FC]"
             role="dialog"
             aria-modal="true"
             aria-label="Piano en pantalla completa"
@@ -805,8 +702,8 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                   : undefined
               }
             >
-              <div className="flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-white/[0.06] bg-[#06101c]/95 px-2.5 py-1.5">
-                <div className="flex items-center gap-0.5 rounded-full border border-white/[0.06] bg-black/30 p-0.5">
+              <div className="flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#E2E8F0] bg-white px-3 py-2">
+                <div className="flex items-center gap-0.5 rounded-full bg-[#F5F7FC] p-0.5">
                   {([1, 1.5, 2] as const).map((value) => (
                     <button
                       key={value}
@@ -815,21 +712,18 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                       aria-pressed={fullscreenOctaves === value}
                       title={`${octaveWord(value)}`}
                       className={cn(
-                        "rounded-full px-2.5 py-1 text-[9px] font-semibold transition-colors",
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
                         fullscreenOctaves === value
-                          ? "bg-white/[0.1] text-ivory"
-                          : "text-faint hover:text-muted",
+                          ? "bg-white text-[#2563EB] shadow-sm"
+                          : "text-[#5B6B82]",
                       )}
                     >
-                      {value}
-                      <span className="ml-1 text-[6px] uppercase tracking-wider opacity-70">
-                        oct
-                      </span>
+                      {value} oct
                     </button>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-0.5 rounded-full border border-white/[0.06] bg-black/30 p-0.5">
+                <div className="flex items-center gap-0.5 rounded-full bg-[#F5F7FC] p-0.5">
                   {PRESETS.map((option) => (
                     <button
                       key={option.id}
@@ -837,10 +731,10 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                       onClick={() => setPreset(option.id)}
                       aria-pressed={preset === option.id}
                       className={cn(
-                        "rounded-full px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.06em] transition-colors",
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
                         preset === option.id
-                          ? "bg-white/[0.1] text-ivory"
-                          : "text-faint hover:text-muted",
+                          ? "bg-white text-[#2563EB] shadow-sm"
+                          : "text-[#5B6B82]",
                       )}
                     >
                       {option.label}
@@ -853,11 +747,11 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                   onClick={() => setSustain((value) => !value)}
                   aria-pressed={sustain}
                   className={cn(
-                    "flex items-center gap-1 rounded-full border border-white/[0.06] bg-black/30 px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.06em] transition-colors",
-                    sustain ? "text-glow" : "text-faint hover:text-muted",
+                    "flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    sustain ? "bg-[#EAF1FF] text-[#2563EB]" : "bg-[#F5F7FC] text-[#5B6B82]",
                   )}
                 >
-                  <Waves size={10} />
+                  <Waves size={11} />
                   Pedal
                 </button>
 
@@ -867,29 +761,27 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                   aria-pressed={fingering}
                   aria-label="Modo Molde / Digitación"
                   className={cn(
-                    "flex items-center gap-1 rounded-full border border-white/[0.06] bg-black/30 px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.06em] transition-colors",
-                    fingering ? "text-glow" : "text-faint hover:text-muted",
+                    "flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    fingering ? "bg-[#EAF1FF] text-[#2563EB]" : "bg-[#F5F7FC] text-[#5B6B82]",
                   )}
                 >
-                  <Hand size={10} />
-                  Molde
+                  <Hand size={11} />
+                  1·3·5
                 </button>
 
                 <button
                   type="button"
                   onClick={() => exitImmersive()}
-                  className="ml-auto flex flex-none items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.05] px-3 py-1.5 text-[8.5px] font-semibold text-ivory transition-colors hover:bg-white/[0.09]"
+                  className="ml-auto flex flex-none items-center gap-1.5 rounded-full bg-[#0B0F19] px-3.5 py-1.5 text-[11px] font-semibold text-white"
                 >
-                  <X size={11} />
-                  Salir de Pantalla Completa
+                  <X size={12} />
+                  Salir
                 </button>
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2">
                 <div className="mx-auto flex h-[82%] min-h-0 w-full max-w-[1500px]">
-                  <div className="piano-frame neu-inset relative w-full overflow-hidden rounded-[16px] p-2">
-                    <div className="keyboard-felt" aria-hidden />
-                    <div className="keyboard-ledge" aria-hidden />
+                  <div className="piano-frame relative w-full overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-2">
                     <PianoKeyboard
                       startMidi={startMidi}
                       octaves={fullscreenOctaves}
@@ -905,18 +797,17 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
 
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 px-1 pt-2">
                   <div className="min-w-0">
-                    <p className="text-[6px] font-semibold uppercase tracking-[0.18em] text-faint">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
                       {harmonyLive ? "Sonando" : "Último acorde"}
                     </p>
-                    <p className="truncate font-display text-[20px] leading-none text-ivory">
+                    <p className="truncate font-display text-[20px] font-bold leading-none text-[#0F172A]">
                       {hudLabel}
                     </p>
                   </div>
-                  <p className="text-right text-[7px] font-semibold uppercase tracking-[0.14em] text-faint/70">
-                    {rangeLabel(fullscreenOctaves)}
-                    <span className="ml-2 text-faint/50">OCT {octave}</span>
+                  <p className="text-right text-[11px] font-semibold text-[#5B6B82]">
+                    {rangeLabel(fullscreenOctaves)} · OCT {octave}
                     {portrait && (
-                      <span className="ml-2 text-glow/70">Gira el teléfono</span>
+                      <span className="ml-2 text-[#2563EB]">Gira el teléfono</span>
                     )}
                   </p>
                 </div>
