@@ -3,23 +3,17 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
-  Check,
-  Copy,
+  KeyRound,
   LockKeyhole,
-  Sparkles,
-  UserPlus,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { cn } from "@/lib/utils";
-import {
-  createStudentProfileAction,
-  loginStudentAction,
-} from "@/server/actions/student-auth";
+import { loginStudentAction } from "@/server/actions/student-auth";
 
-type Mode = "login" | "create" | "created";
+type Mode = "login" | "help";
 
 /**
  * The academy issues 4-letter codes, but `loginStudentAction` accepts 4–8 and
@@ -43,10 +37,8 @@ export function StudentWelcome() {
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [digits, setDigits] = useState<string[]>(["", "", "", ""]);
-  const [newCode, setNewCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const boxesRef = useRef<Array<HTMLInputElement | null>>([]);
 
   const code = digits.join("");
@@ -132,54 +124,6 @@ export function StudentWelcome() {
     router.refresh();
   };
 
-  const createProfile = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-
-    const result = await createStudentProfileAction({ name });
-    if (!result.ok) {
-      setError(result.error);
-      setBusy(false);
-      return;
-    }
-
-    setNewCode(result.data.code);
-    setCode(result.data.code);
-    setMode("created");
-    setBusy(false);
-  };
-
-  const enterWithNewCode = async () => {
-    if (!newCode || busy) return;
-    setBusy(true);
-    setError(null);
-    const result = await loginStudentAction({ name, code: newCode });
-    if (!result.ok) {
-      setError(result.error);
-      setBusy(false);
-      return;
-    }
-    router.refresh();
-  };
-
-  const copyCode = async () => {
-    if (!newCode) return;
-    try {
-      await navigator.clipboard.writeText(newCode);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setError("No se pudo copiar. Anótalo a mano.");
-    }
-  };
-
-  const openCreate = () => {
-    setMode("create");
-    setError(null);
-  };
-
   return (
     <div className="space-y-7 pb-10">
       <header className="pt-6 text-center">
@@ -215,111 +159,40 @@ export function StudentWelcome() {
         />
 
         <AnimatePresence mode="wait" initial={false}>
-          {mode === "created" && newCode ? (
+          {mode === "help" ? (
             <motion.div
-              key="created"
+              key="help"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="relative text-center"
+              className="relative space-y-4 text-center"
             >
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-sky-400/25 bg-sky-400/10 text-sky-300">
-                <Sparkles size={20} />
+                <KeyRound size={20} />
               </span>
-              <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                Tu código de alumno
-              </p>
-
-              <div className="mt-3 grid grid-cols-4 gap-2">
-                {splitCode(
-                  newCode,
-                  Math.min(CODE_MAX_LENGTH, Math.max(CODE_LENGTH, newCode.length)),
-                ).map((digit, index) => (
-                  <span
-                    key={index}
-                    className="grid h-[58px] place-items-center rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] text-[26px] font-bold text-white shadow-[0_0_18px_rgba(56,189,248,0.18)]"
-                  >
-                    {digit}
-                  </span>
-                ))}
-              </div>
-
-              <p className="mx-auto mt-4 max-w-[260px] text-[12px] leading-relaxed text-slate-300">
-                Guárdalo: es la llave de tu progreso si cambias de teléfono.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => void copyCode()}
-                className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 text-[11px] font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
-              >
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                {copied ? "Copiado" : "Copiar código"}
-              </button>
-
-              {error && (
-                <p className="mt-3 text-[11px] text-red-300/90">{error}</p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => void enterWithNewCode()}
-                disabled={busy}
-                className="neu-button neu-button--primary mt-5 w-full disabled:opacity-50"
-              >
-                Entrar a Clase
-                <ArrowRight size={16} />
-              </button>
-            </motion.div>
-          ) : mode === "create" ? (
-            <motion.form
-              key="create"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              onSubmit={createProfile}
-              className="relative space-y-4"
-            >
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-300/90">
                   Primer día
                 </p>
                 <h2 className="mt-1.5 text-2xl font-bold leading-tight text-white">
-                  Crea tu perfil
+                  Pide tu código a tu profe
                 </h2>
               </div>
-
-              <label className="block">
-                <span className="mb-2 block text-[11px] font-medium text-slate-300">
-                  Tu nombre
-                </span>
-                <input
-                  className="neu-input"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Nombre y apellido"
-                  minLength={2}
-                  maxLength={80}
-                  autoComplete="name"
-                  required
-                />
-              </label>
-
-              <p className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-300">
-                Te damos un código de 4 letras. Tu profe también puede verlo.
+              <p className="mx-auto max-w-[270px] text-[12px] leading-relaxed text-slate-300">
+                Tu profesor crea tu perfil desde su mesa y te entrega un código privado de 4 letras para entrar desde cualquier dispositivo.
               </p>
-
-              {error && <p className="text-[11px] text-red-300/90">{error}</p>}
-
               <button
-                type="submit"
-                disabled={busy}
-                className="neu-button neu-button--primary w-full disabled:opacity-50"
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                }}
+                className="neu-button neu-button--primary w-full"
               >
-                <UserPlus size={16} />
-                {busy ? "Creando tu perfil…" : "Crear mi perfil"}
+                Ya tengo código
+                <ArrowRight size={16} />
               </button>
-            </motion.form>
+            </motion.div>
           ) : (
             <motion.form
               key="login"
@@ -434,7 +307,10 @@ export function StudentWelcome() {
         <span aria-hidden className="h-3 w-px bg-white/15" />
         <button
           type="button"
-          onClick={() => (mode === "login" ? openCreate() : setMode("login"))}
+          onClick={() => {
+            setMode(mode === "login" ? "help" : "login");
+            setError(null);
+          }}
           className={cn(
             "font-medium transition-colors hover:text-slate-200",
             mode === "login" ? "text-sky-300" : "text-slate-400",

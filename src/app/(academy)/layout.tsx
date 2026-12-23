@@ -29,7 +29,7 @@ export default async function AcademyLayout({
 
   const initialProgress =
     !teacherMode && studentSessionId
-      ? await getStudentProgressPackage(studentSessionId)
+      ? await getStudentProgressPackage(studentSessionId).catch(() => null)
       : null;
 
   const sessionKey = teacherMode

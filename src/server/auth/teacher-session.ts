@@ -1,55 +1,49 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import {
+  clearRateLimit,
+  getRateLimitStatus,
+  recordRateLimitFailure,
+} from "./rate-limit";
+import { createTeacherToken, verifyTeacherToken } from "./session-tokens";
 
 const COOKIE_NAME = "leo_teacher";
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-type AttemptRecord = { count: number; resetAt: number };
-
-const globalForAuth = globalThis as unknown as {
-  __leoPinAttempts?: Map<string, AttemptRecord>;
-};
-
-const attempts =
-  globalForAuth.__leoPinAttempts ??
-  (globalForAuth.__leoPinAttempts = new Map<string, AttemptRecord>());
-
-/**
- * Stable across serverless instances and cold starts. If the operator does not
- * provide `TEACHER_SESSION_SECRET`, the signature is derived from the classroom
- * PIN, which is a shared secret anyway. Set the env var for stronger isolation.
- */
-function sessionSecret() {
-  return (
-    process.env.TEACHER_SESSION_SECRET?.trim() ||
-    `leo-academy:teacher:${getTeacherPin()}`
-  );
+function sessionSecret(): string | null {
+  const configured = process.env.TEACHER_SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return null;
+  return `leo-academy:teacher:${getTeacherPin()}`;
 }
 
 /**
  * The PIN is owned exclusively by the server environment. `TEACHER_PIN` takes
  * precedence, then the legacy `PROFESSOR_PIN`; the fallback only keeps local
- * development usable and is never surfaced in the UI.
+ * development usable and is disabled in production.
  */
 export function getTeacherPin(): string {
-  return (
-    process.env.TEACHER_PIN?.trim() ||
-    process.env.PROFESSOR_PIN?.trim() ||
-    "5864"
-  );
+  const configured =
+    process.env.TEACHER_PIN?.trim() || process.env.PROFESSOR_PIN?.trim();
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production" ? "" : "5864";
 }
 
 export function isTeacherPinConfigured() {
+  if (process.env.NODE_ENV === "production") {
+    return Boolean(getTeacherPin() && sessionSecret());
+  }
   return true;
 }
 
 /** Constant-time comparison against the environment PIN. */
 export function pinMatches(input: string) {
   const expected = getTeacherPin();
+  if (!expected) return false;
   const a = Buffer.from(input.padEnd(32, "\0"));
   const b = Buffer.from(expected.padEnd(32, "\0"));
   if (a.length !== b.length) return false;
@@ -64,40 +58,20 @@ export async function verifyTeacherPin(input: string) {
   return pinMatches(input);
 }
 
-function sign(value: string) {
-  return createHmac("sha256", sessionSecret())
-    .update(`leo-teacher.${value}`)
-    .digest("base64url");
-}
-
-function createToken() {
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  return `${expiresAt}.${sign(String(expiresAt))}`;
-}
-
-function isTokenValid(token: string | undefined) {
-  if (!token) return false;
-  const [expiresRaw, signature] = token.split(".");
-  if (!expiresRaw || !signature) return false;
-
-  const expiresAt = Number(expiresRaw);
-  if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) return false;
-
-  const expected = sign(expiresRaw);
-  const providedBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-  if (providedBuffer.length !== expectedBuffer.length) return false;
-  return timingSafeEqual(providedBuffer, expectedBuffer);
-}
-
 export async function isTeacherAuthenticated() {
+  const secret = sessionSecret();
+  if (!secret) return false;
   const store = await cookies();
-  return isTokenValid(store.get(COOKIE_NAME)?.value);
+  return verifyTeacherToken(store.get(COOKIE_NAME)?.value, secret);
 }
 
 export async function createTeacherSession() {
+  const secret = sessionSecret();
+  if (!secret) {
+    throw new Error("TEACHER_SESSION_SECRET is required in production");
+  }
   const store = await cookies();
-  store.set(COOKIE_NAME, createToken(), {
+  store.set(COOKIE_NAME, createTeacherToken(secret, SESSION_TTL_MS), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -113,38 +87,24 @@ export async function destroyTeacherSession() {
 
 export async function clientAddressKey() {
   const requestHeaders = await headers();
+  const vercelIp = requestHeaders.get("x-vercel-forwarded-for");
   const forwarded = requestHeaders.get("x-forwarded-for");
   const ip =
+    vercelIp?.split(",")[0]?.trim() ||
     forwarded?.split(",")[0]?.trim() ||
     requestHeaders.get("x-real-ip") ||
     "local";
   return ip;
 }
 
-export function rateLimitStatus(key: string) {
-  const now = Date.now();
-  const record = attempts.get(key);
-  if (!record || record.resetAt <= now) {
-    attempts.delete(key);
-    return { blocked: false as const, remaining: MAX_ATTEMPTS };
-  }
-  return {
-    blocked: record.count >= MAX_ATTEMPTS,
-    remaining: Math.max(0, MAX_ATTEMPTS - record.count),
-    retryInSeconds: Math.ceil((record.resetAt - now) / 1000),
-  };
+export async function rateLimitStatus(key: string) {
+  return getRateLimitStatus(`teacher:${key}`, MAX_ATTEMPTS);
 }
 
-export function recordFailedAttempt(key: string) {
-  const now = Date.now();
-  const record = attempts.get(key);
-  if (!record || record.resetAt <= now) {
-    attempts.set(key, { count: 1, resetAt: now + LIMIT_WINDOW_MS });
-    return;
-  }
-  record.count += 1;
+export async function recordFailedAttempt(key: string) {
+  return recordRateLimitFailure(`teacher:${key}`, LIMIT_WINDOW_MS);
 }
 
-export function clearAttempts(key: string) {
-  attempts.delete(key);
+export async function clearAttempts(key: string) {
+  return clearRateLimit(`teacher:${key}`);
 }

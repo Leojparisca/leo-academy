@@ -11,8 +11,8 @@ import {
   clearAttempts,
   createTeacherSession,
   destroyTeacherSession,
-  getTeacherPin,
   isTeacherAuthenticated,
+  isTeacherPinConfigured,
   rateLimitStatus,
   recordFailedAttempt,
   verifyTeacherPin,
@@ -47,17 +47,17 @@ export async function verifyTeacherPinAction(
     return { ok: false, error: "Introduce el PIN del profesor." };
   }
 
-  if (!getTeacherPin()) {
+  if (!isTeacherPinConfigured()) {
     return {
       ok: false,
       error:
-        "El PIN del profesor no está configurado en el servidor. Añade PROFESSOR_PIN.",
+        "El PIN del profesor no está configurado en el servidor. Añade TEACHER_PIN y TEACHER_SESSION_SECRET.",
       code: "PIN_NOT_CONFIGURED",
     };
   }
 
   const address = await clientAddressKey();
-  const limit = rateLimitStatus(address);
+  const limit = await rateLimitStatus(address);
   if (limit.blocked) {
     return {
       ok: false,
@@ -69,12 +69,12 @@ export async function verifyTeacherPinAction(
   }
 
   if (!(await verifyTeacherPin(parsed.data))) {
-    recordFailedAttempt(address);
+    await recordFailedAttempt(address);
     await new Promise((resolve) => setTimeout(resolve, 420));
     return { ok: false, error: "Ese PIN no abre la mesa del profesor." };
   }
 
-  clearAttempts(address);
+  await clearAttempts(address);
   await createTeacherSession();
   revalidatePath("/profesor");
   return { ok: true, data: { authenticated: true } };
@@ -420,7 +420,7 @@ export async function updateStudentAction(
 
       if (!existing) throw new Error("STUDENT_NOT_FOUND");
 
-      const level = Math.max(existing.currentLevel, payload.level);
+      const level = payload.level;
 
       await tx
         .update(students)
@@ -661,25 +661,6 @@ export async function saveClassAttendanceAction(
       code: "DB_ERROR",
     };
   }
-}
-
-/**
- * @deprecated Prefer `unlockCurriculumLevelAction`, which also raises the
- * student's `currentLevel`. Kept as a thin alias for older callers.
- */
-export async function unlockLevelAction(
-  studentId: string,
-  levelId: string,
-): Promise<ActionResult<null>> {
-  const level = LEVELS.find((item) => item.id === levelId);
-  if (!level) return { ok: false, error: "Nivel no encontrado." };
-
-  const result = await unlockCurriculumLevelAction({
-    studentId,
-    level: level.ordinal,
-  });
-
-  return result.ok ? { ok: true, data: null } : result;
 }
 
 const studentCodeSchema = z.object({

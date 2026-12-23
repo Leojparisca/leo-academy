@@ -8,7 +8,6 @@ import "server-only";
  * SDK; it only talks to Server Actions.
  */
 
-import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -324,14 +323,6 @@ export const appSettings = sqliteTable("app_settings", {
   value: text("value").notNull(),
   updatedAt,
 });
-
-/** Adds a rolling "this week" window without a second table. */
-export const weeklyPracticeMinutes = sql`
-  select coalesce(sum(${practiceSessions.minutes}), 0) as minutes
-  from ${practiceSessions}
-  where ${practiceSessions.studentId} = ${students.id}
-    and ${practiceSessions.createdAt} >= datetime('now', '-7 days')
-`;
 
 export type StudentRow = typeof students.$inferSelect;
 export type NewStudentRow = typeof students.$inferInsert;

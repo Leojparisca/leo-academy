@@ -37,7 +37,11 @@ export async function applyProgress(payload: Record<string, any>) {
     for (const [key, rows] of [["lesson_progress", payload.lessonProgress], ["curriculum_progress", payload.curriculumProgress], ["skill_scores", payload.skillScores], ["xp_ledger", payload.xpLedger]] as const) {
       if (!Array.isArray(rows)) continue;
       for (const row of rows) {
-        const id = row.levelId ? `${payload.student.id}|${row.levelId}` : row.nodeId ? `${payload.student.id}|${row.nodeId}` : (row.clientId ?? row.id);
+        const id = key === "curriculum_progress" && row.nodeId
+          ? row.nodeId
+          : row.levelId
+            ? `${payload.student.id}|${row.levelId}`
+            : (row.clientId ?? row.id);
         const when = row.updatedAt ?? row.createdAt ?? payload.readAt;
         const table = key === "xp_ledger" ? key : key;
         const timeColumn = key === "xp_ledger" ? "created_at" : "updated_at";
@@ -89,6 +93,18 @@ export async function redeemCode(code: string): Promise<{ ok: true } | { ok: fal
     const response = await request("/api/mobile/auth/redeem", { method: "POST", body: JSON.stringify({ code }) });
     if (!response.ok) return { ok: false, message: response.status === 401 || response.status === 429 ? "No pudimos entrar con ese código. Revísalo o pídeselo a tu profe." : "No pudimos conectar con la academia. Revisa tu internet e inténtalo otra vez." };
     const result = await response.json();
+    const db = await getDatabase();
+    await db.withTransactionAsync(async () => {
+      const existing = await db.getFirstAsync<{ id: string }>("SELECT id FROM student_profile LIMIT 1");
+      if (existing?.id && existing.id !== result.student?.id) {
+        await db.runAsync("DELETE FROM student_profile");
+        await db.runAsync("DELETE FROM lesson_progress");
+        await db.runAsync("DELETE FROM curriculum_progress");
+        await db.runAsync("DELETE FROM skill_scores");
+        await db.runAsync("DELETE FROM xp_ledger");
+        await db.runAsync("DELETE FROM sync_outbox");
+      }
+    });
     await setSessionToken(result.token);
     await applyProgress({ student: result.student, lessonProgress: [], curriculumProgress: [], skillScores: [], xpLedger: [], readAt: new Date().toISOString() });
     await pullProgress();
@@ -103,19 +119,34 @@ export async function syncNow() {
     if (!token) { tell({ kind: "error", message: "Conéctate e ingresa tu código para sincronizar." }); return; }
     tell({ kind: "syncing", message: "Buscando tu progreso…" });
     const db = await getDatabase();
+    let batchIds: string[] = [];
     try {
       const rows = await db.getAllAsync<{ client_id: string; payload: string }>("SELECT client_id,payload FROM sync_outbox WHERE next_attempt_at IS NULL OR next_attempt_at <= ? ORDER BY created_at LIMIT 50", new Date().toISOString());
       if (rows.length) {
+        batchIds = rows.map(row => row.client_id);
         const response = await request("/api/mobile/sync", { method: "POST", body: JSON.stringify({ events: rows.map(row => JSON.parse(row.payload)) }) }, token);
+        if (response.status === 401) throw new Error("session_expired");
         if (!response.ok) throw new Error("sync_failed");
         const result = await response.json() as { acceptedIds: string[]; rejected: Array<{ clientId: string; reason: string }> };
         for (const id of result.acceptedIds) await db.runAsync("DELETE FROM sync_outbox WHERE client_id = ?", id);
         for (const item of result.rejected) await db.runAsync("UPDATE sync_outbox SET attempts=attempts+1,last_error=?,next_attempt_at=? WHERE client_id=?", item.reason, new Date(Date.now() + 60_000).toISOString(), item.clientId);
       }
       await pullProgress();
-    } catch {
-      const due = new Date(Date.now() + 30_000).toISOString();
-      await db.runAsync("UPDATE sync_outbox SET attempts=attempts+1,next_attempt_at=?,last_error='network'", due);
+    } catch (error) {
+      if (error instanceof Error && error.message === "session_expired") {
+        await clearSessionToken();
+        tell({ kind: "error", message: "Tu sesión venció. Conéctate e ingresa tu código otra vez." });
+        return;
+      }
+      if (batchIds.length) {
+        const due = new Date(Date.now() + 30_000).toISOString();
+        const placeholders = batchIds.map(() => "?").join(",");
+        await db.runAsync(
+          `UPDATE sync_outbox SET attempts=attempts+1,next_attempt_at=?,last_error='network' WHERE client_id IN (${placeholders})`,
+          due,
+          ...batchIds,
+        );
+      }
       tell({ kind: "pending", message: "Guardado aquí. Se enviará al volver el internet." });
     }
   })().finally(() => { inFlight = null; });

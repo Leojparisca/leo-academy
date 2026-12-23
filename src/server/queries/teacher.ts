@@ -16,24 +16,28 @@ import {
   teacherEvaluations,
   unlockedLevels,
 } from "@/server/db/schema";
-import { getStudentCodes, rowToStudent } from "@/server/queries/students";
+import { getStudentCodes, getWeeklyMinutesMap, rowToStudent } from "@/server/queries/students";
 
 export async function getStudents(): Promise<Student[]> {
   const db = await getReadyDb();
-  const rows = await db
-    .select()
-    .from(studentsTable)
-    .orderBy(asc(studentsTable.name));
-  return rows.map((row) => rowToStudent(row));
+  const [rows, weeklyMap] = await Promise.all([
+    db.select().from(studentsTable).orderBy(asc(studentsTable.name)),
+    getWeeklyMinutesMap(db),
+  ]);
+  return rows.map((row) => rowToStudent(row, false, weeklyMap.get(row.id) ?? 0));
 }
 
 export async function getTeacherDashboard(): Promise<TeacherDashboardData> {
   try {
     const db = await getReadyDb();
 
-    const studentRows = (
-      await db.select().from(studentsTable).orderBy(asc(studentsTable.name))
-    ).map((row) => rowToStudent(row));
+    const [rawStudentRows, weeklyMap] = await Promise.all([
+      db.select().from(studentsTable).orderBy(asc(studentsTable.name)),
+      getWeeklyMinutesMap(db),
+    ]);
+    const studentRows = rawStudentRows.map((row) =>
+      rowToStudent(row, false, weeklyMap.get(row.id) ?? 0),
+    );
 
     const [evaluationRows, attendanceRows, scoreRows, unlockedRow, codes] =
       await Promise.all([

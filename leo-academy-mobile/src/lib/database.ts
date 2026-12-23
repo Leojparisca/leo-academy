@@ -1,7 +1,13 @@
 import * as SQLite from "expo-sqlite";
 
-let database: SQLite.SQLiteDatabase | undefined;
-export async function getDatabase() { database ??= await SQLite.openDatabaseAsync("leo-academy.db"); return database; }
+let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;
+export function getDatabase() {
+  dbPromise ??= SQLite.openDatabaseAsync("leo-academy.db").catch((error) => {
+    dbPromise = undefined;
+    throw error;
+  });
+  return dbPromise;
+}
 
 export async function bootstrapDatabase() {
   const db = await getDatabase();

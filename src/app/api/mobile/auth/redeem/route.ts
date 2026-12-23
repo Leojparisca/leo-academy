@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   // leftmost X-Forwarded-For value supplied by the caller.
   const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
     || request.headers.get("x-real-ip") || "unknown";
-  if (!allowMobileRedeem(ip, code)) return Response.json({ error: "Unable to redeem code." }, { status: 429 });
+  if (!(await allowMobileRedeem(ip, code))) return Response.json({ error: "Unable to redeem code." }, { status: 429 });
 
   try {
     const db = await getReadyDb();

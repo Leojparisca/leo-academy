@@ -10,7 +10,10 @@ const LATENCY_KEY = "device_latency_offset_ms";
 export type PianoNote = number;
 export type PercussionKind = "kick" | "snare" | "hihat" | "metronome";
 
+const MAX_PLAYERS = 8;
 const players = new Map<string, AudioPlayer>();
+const sampleUris = new Map<string, string>();
+const loadingPlayers = new Map<string, Promise<AudioPlayer | null>>();
 let bootPromise: Promise<boolean> | null = null;
 let audioReady = false;
 
@@ -135,30 +138,93 @@ async function writeSample(key: string, samples: Float32Array) {
   return file.uri;
 }
 
-async function addSample(key: string, samples: Float32Array) {
+function samplesForKey(key: string): Float32Array | null {
+  if (key.startsWith("note-")) {
+    const midi = Number(key.slice(5));
+    if (midi >= PIANO_FIRST_MIDI && midi <= PIANO_LAST_MIDI) return pianoSamples(midi);
+    return null;
+  }
+  if (key === "metronome-accent") return percussionSamples("metronome", true);
+  if (key === "kick" || key === "snare" || key === "hihat" || key === "metronome") {
+    return percussionSamples(key);
+  }
+  return null;
+}
+
+async function ensureSampleUri(key: string): Promise<string | null> {
+  const cached = sampleUris.get(key);
+  if (cached) return cached;
+  const samples = samplesForKey(key);
+  if (!samples) return null;
   const uri = await writeSample(key, samples);
-  const player = createAudioPlayer({ uri }, { updateInterval: 1_000 });
-  players.set(key, player);
-  return waitForPlayer(player);
+  sampleUris.set(key, uri);
+  return uri;
+}
+
+function ensurePlayer(key: string): Promise<AudioPlayer | null> {
+  const existing = players.get(key);
+  if (existing) {
+    players.delete(key);
+    players.set(key, existing);
+    if (existing.isLoaded) return Promise.resolve(existing);
+  }
+  const pending = loadingPlayers.get(key);
+  if (pending) return pending;
+
+  const task = (async (): Promise<AudioPlayer | null> => {
+    if (existing) {
+      if (await waitForPlayer(existing)) return existing;
+      players.delete(key);
+      existing.remove();
+    }
+    const uri = await ensureSampleUri(key);
+    if (!uri) return null;
+    while (players.size >= MAX_PLAYERS) {
+      const oldestKey = players.keys().next().value;
+      if (!oldestKey) break;
+      const oldest = players.get(oldestKey);
+      players.delete(oldestKey);
+      oldest?.remove();
+    }
+    const player = createAudioPlayer({ uri }, { updateInterval: 1_000 });
+    players.set(key, player);
+    const loaded = await waitForPlayer(player);
+    if (!loaded) {
+      players.delete(key);
+      player.remove();
+      return null;
+    }
+    return player;
+  })().finally(() => {
+    loadingPlayers.delete(key);
+  });
+
+  loadingPlayers.set(key, task);
+  return task;
 }
 
 export function initializeNativeAudio() {
+  if (audioReady) return Promise.resolve(true);
   bootPromise ??= (async () => {
     try {
       await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "mixWithOthers" });
-      const tasks: Array<Promise<boolean>> = [];
       for (let midi = PIANO_FIRST_MIDI; midi <= PIANO_LAST_MIDI; midi += 1) {
-        tasks.push(addSample(`note-${midi}`, pianoSamples(midi)));
+        await ensureSampleUri(`note-${midi}`);
       }
       for (const kind of ["kick", "snare", "hihat", "metronome"] as const) {
-        tasks.push(addSample(kind, percussionSamples(kind)));
+        await ensureSampleUri(kind);
       }
-      tasks.push(addSample("metronome-accent", percussionSamples("metronome", true)));
-      const loaded = await Promise.all(tasks);
-      audioReady = loaded.every(Boolean);
+      await ensureSampleUri("metronome-accent");
+      const warm = await Promise.all([
+        ensurePlayer("metronome"),
+        ensurePlayer("metronome-accent"),
+      ]);
+      audioReady = warm.every(Boolean);
+      if (!audioReady) bootPromise = null;
       return audioReady;
     } catch (error) {
       audioReady = false;
+      bootPromise = null;
       console.warn("[leo-mobile] No se pudieron precargar todos los sonidos", error);
       return false;
     }
@@ -167,8 +233,11 @@ export function initializeNativeAudio() {
 }
 
 async function playSample(key: string) {
-  if (!audioReady) await initializeNativeAudio();
-  const player = players.get(key);
+  if (!audioReady) {
+    const ok = await initializeNativeAudio();
+    if (!ok) return;
+  }
+  const player = await ensurePlayer(key);
   if (!player?.isLoaded) return;
   try {
     await player.seekTo(0);
@@ -219,6 +288,8 @@ export function errorFeedback() {
 export function releaseNativeAudio() {
   for (const player of players.values()) player.remove();
   players.clear();
+  loadingPlayers.clear();
+  sampleUris.clear();
   audioReady = false;
   bootPromise = null;
 }

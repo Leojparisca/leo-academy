@@ -5,22 +5,27 @@ import { asc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult, Student } from "@/lib/academy";
+import { allowStudentLogin } from "@/server/auth/mobile-rate-limit";
 import {
   createStudentSession,
   destroyStudentSession,
   getStudentSessionId,
 } from "@/server/auth/student-session";
-import { isTeacherAuthenticated } from "@/server/auth/teacher-session";
+import {
+  clientAddressKey,
+  isTeacherAuthenticated,
+} from "@/server/auth/teacher-session";
 import { getReadyDb } from "@/server/db/client";
 import {
   createStudentWithCode,
   getStudentRowByCode,
   nameMatchesStudent,
   newStudentCode,
+  normalizeCode,
   readTakenCodes,
 } from "@/server/db/helpers";
 import { studentAccessCodes, students } from "@/server/db/schema";
-import { rowToStudent } from "@/server/queries/students";
+import { getWeeklyMinutesMap, rowToStudent } from "@/server/queries/students";
 
 const loginSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -44,22 +49,24 @@ export async function loginStudentAction(
     };
   }
 
+  const address = await clientAddressKey();
+  const normalizedCode = normalizeCode(parsed.data.code);
+  if (!(await allowStudentLogin(address, normalizedCode))) {
+    return {
+      ok: false,
+      error: "Demasiados intentos. Espera unos minutos e inténtalo otra vez.",
+      code: "RATE_LIMITED",
+    };
+  }
+
   try {
     const db = await getReadyDb();
-    const row = await getStudentRowByCode(db, parsed.data.code);
-    if (!row) {
+    const row = await getStudentRowByCode(db, normalizedCode);
+    if (!row || !nameMatchesStudent(parsed.data.name, row)) {
       return {
         ok: false,
-        error: "Ese código no existe. Pídeselo a tu profe.",
-        code: "CODE_NOT_FOUND",
-      };
-    }
-
-    if (!nameMatchesStudent(parsed.data.name, row)) {
-      return {
-        ok: false,
-        error: "El nombre no coincide con ese código de alumno.",
-        code: "NAME_MISMATCH",
+        error: "Nombre o código incorrecto. Revísalos o pídeselos a tu profe.",
+        code: "INVALID_CREDENTIALS",
       };
     }
 
@@ -69,7 +76,7 @@ export async function loginStudentAction(
       .set({ lastLoginAt: now, updatedAt: now })
       .where(eq(studentAccessCodes.studentId, row.id));
 
-    await createStudentSession(row.id);
+    await createStudentSession(row.id, row.code);
     revalidatePath("/", "layout");
     revalidatePath("/mapa");
     revalidatePath("/estudio");
@@ -96,6 +103,14 @@ const createProfileSchema = z.object({
 export async function createStudentProfileAction(
   input: unknown,
 ): Promise<ActionResult<{ studentId: string; code: string; name: string }>> {
+  if (!(await isTeacherAuthenticated())) {
+    return {
+      ok: false,
+      error: "Solo tu profesor puede crear perfiles nuevos.",
+      code: "UNAUTHORIZED",
+    };
+  }
+
   const parsed = createProfileSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -188,8 +203,16 @@ export async function fetchClassroomRosterAction(): Promise<
 
   try {
     const db = await getReadyDb();
-    const rows = await db.select().from(students).orderBy(asc(students.name));
-    return { ok: true, data: rows.map((row) => rowToStudent(row, true)) };
+    const [rows, weeklyMap] = await Promise.all([
+      db.select().from(students).orderBy(asc(students.name)),
+      getWeeklyMinutesMap(db),
+    ]);
+    return {
+      ok: true,
+      data: rows.map((row) =>
+        rowToStudent(row, true, weeklyMap.get(row.id) ?? 0),
+      ),
+    };
   } catch (error) {
     console.error("[leo] Error al leer el grupo", error);
     return {

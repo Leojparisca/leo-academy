@@ -187,14 +187,6 @@ function getBundle(): DbBundle {
 }
 
 /**
- * Drizzle instance without waiting for migrations. Only use it as a type
- * source; real queries must go through `getReadyDb()`.
- */
-export function getDb(): AcademyDb {
-  return getBundle().db;
-}
-
-/**
  * Opens the database lazily, applies migrations once per process and seeds the
  * curriculum reference rows. All Server Actions and pages await this.
  */

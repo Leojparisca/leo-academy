@@ -150,8 +150,8 @@ export async function exportServerBackupAction(): Promise<
 
     const settings: Record<string, string> = {};
     for (const row of settingRows) {
-      // Never export hashes or other credentials.
-      if (/pin|secret|hash|token/i.test(row.key)) continue;
+      // Never export hashes, credentials, or ephemeral rate-limit buckets.
+      if (/pin|secret|hash|token|^rate_limit:/i.test(row.key)) continue;
       settings[row.key] = row.value;
     }
 

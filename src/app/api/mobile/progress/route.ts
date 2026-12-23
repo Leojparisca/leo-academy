@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getMobileStudentId, mobileAuthConfigured } from "@/server/auth/mobile-session";
 import { getReadyDb } from "@/server/db/client";
+import { sevenDaysAgoIso } from "@/server/db/practice";
 import { rowToStudent } from "@/server/queries/students";
 import { curriculumProgress, lessonProgress, practiceSessions, skillScores, students, xpLedger } from "@/server/db/schema";
 
@@ -21,7 +22,11 @@ export async function GET(request: Request) {
       db.select().from(practiceSessions).where(eq(practiceSessions.studentId, studentId)),
     ]);
     if (!studentRows[0]) return Response.json({ error: "Profile unavailable." }, { status: 404 });
-    const student = rowToStudent(studentRows[0], true);
+    const sinceIso = sevenDaysAgoIso();
+    const weeklyMinutes = sessionRows
+      .filter((row) => row.createdAt >= sinceIso)
+      .reduce((total, row) => total + row.minutes, 0);
+    const student = rowToStudent(studentRows[0], true, weeklyMinutes);
     return Response.json({
       student,
       lessonProgress: lessonRows.map(({ levelId, status, progress, bestScore, minutesPracticed, lastPracticedAt, updatedAt }) => ({ levelId, status, progress, bestScore, minutesPracticed, lastPracticedAt, updatedAt })),

@@ -2,9 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getMobileStudentId, mobileAuthConfigured } from "@/server/auth/mobile-session";
 import { getReadyDb } from "@/server/db/client";
-import { lessonProgress, levels, practiceSessions, skillScores, students, curriculumProgress, xpLedger } from "@/server/db/schema";
+import { persistPractice } from "@/server/db/practice";
+import { curriculumProgress, xpLedger } from "@/server/db/schema";
 import { CURRICULUM_BY_ID } from "@/data/curriculum";
-import { scoreRowId, xpRowId } from "@/lib/sync-keys";
+import { xpRowId } from "@/lib/sync-keys";
 
 const practiceSchema = z.object({
   type: z.literal("practice"), clientId: z.string().min(8).max(80),
@@ -72,51 +73,15 @@ export async function POST(request: Request) {
       const accepted: string[] = [];
       const refused: Array<{ clientId: string; reason: string }> = [];
       for (const event of practices) {
-        const level = await tx.select({ id: levels.id }).from(levels).where(eq(levels.id, event.levelId)).limit(1);
-        if (!level[0]) { refused.push({ clientId: event.clientId, reason: "unknown_level" }); continue; }
-        const id = `sess_${event.clientId}`;
-        const prior = await tx.select({ studentId: practiceSessions.studentId }).from(practiceSessions)
-          .where(eq(practiceSessions.id, id)).limit(1);
-        if (prior[0] && prior[0].studentId !== studentId) {
+        const outcome = await persistPractice(tx, { ...event, studentId }, "offline");
+        if (outcome === "rejected") {
+          refused.push({ clientId: event.clientId, reason: "unknown_level" });
+          continue;
+        }
+        if (outcome === "conflict") {
           refused.push({ clientId: event.clientId, reason: "event_id_conflict" });
           continue;
         }
-        const scoreId = scoreRowId(event.clientId);
-        const priorScore = await tx.select({ studentId: skillScores.studentId }).from(skillScores)
-          .where(eq(skillScores.id, scoreId)).limit(1);
-        if (priorScore[0] && priorScore[0].studentId !== studentId) {
-          refused.push({ clientId: event.clientId, reason: "event_id_conflict" });
-          continue;
-        }
-        const inserted = await tx.insert(practiceSessions).values({
-          id, studentId, levelId: event.levelId, skill: event.skill,
-          minutes: event.minutes, score: event.score, source: "offline", createdAt: event.createdAt,
-        }).onConflictDoNothing();
-        if (inserted.rowsAffected === 0) { accepted.push(event.clientId); continue; }
-
-        await tx.update(students).set({
-          totalMinutes: sql`${students.totalMinutes} + ${event.minutes}`,
-          weeklyMinutes: sql`${students.weeklyMinutes} + ${event.minutes}`,
-          accuracy: sql`max(${students.accuracy}, cast(round((${students.accuracy} * 4.0 + ${event.score}) / 5.0) as integer))`,
-          updatedAt: event.createdAt,
-        }).where(eq(students.id, studentId));
-        await tx.insert(skillScores).values({
-          id: scoreId, studentId, skill: event.skill, score: event.score,
-          source: "lesson", createdAt: event.createdAt, syncedFrom: "offline",
-        }).onConflictDoNothing();
-        await tx.insert(lessonProgress).values({
-          id: `progress_${studentId}_${event.levelId}`, studentId, levelId: event.levelId,
-          status: "current", progress: 6, bestScore: event.score, minutesPracticed: event.minutes,
-          lastPracticedAt: event.createdAt, updatedAt: event.createdAt,
-        }).onConflictDoUpdate({
-          target: [lessonProgress.studentId, lessonProgress.levelId],
-          set: {
-            progress: sql`min(100, ${lessonProgress.progress} + 6)`,
-            minutesPracticed: sql`${lessonProgress.minutesPracticed} + ${event.minutes}`,
-            bestScore: sql`max(${lessonProgress.bestScore}, ${event.score})`,
-            lastPracticedAt: event.createdAt, updatedAt: event.createdAt,
-          },
-        });
         accepted.push(event.clientId);
       }
       for (const event of xpEvents) {

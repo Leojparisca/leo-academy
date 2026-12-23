@@ -3,6 +3,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { LEVELS } from "@/lib/academy";
+import { normalizeCode } from "@/lib/student-match";
 import type { AcademyDb } from "@/server/db/client";
 import {
   lessonProgress,
@@ -173,29 +174,7 @@ export async function setStudentCode(
     });
 }
 
-export function normalizeCode(value: string) {
-  return value.trim().toUpperCase();
-}
-
-export function normalizeName(value: string) {
-  return value
-    .trim()
-    .toLocaleLowerCase("es")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ");
-}
-
-export function nameMatchesStudent(
-  input: string,
-  student: { name: string; firstName: string },
-) {
-  const candidate = normalizeName(input);
-  if (!candidate) return false;
-  const full = normalizeName(student.name);
-  const first = normalizeName(student.firstName);
-  return candidate === full || candidate === first || full.startsWith(candidate);
-}
+export { nameMatchesStudent, normalizeCode, normalizeName } from "@/lib/student-match";
 
 export async function getStudentRowByCode(db: AcademyDb, code: string) {
   const rows = await db

@@ -1,22 +1,19 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { ActionResult, Student } from "@/lib/academy";
 import type { StudentProgressPackage } from "@/lib/progress-package";
 import { getStudentSessionId } from "@/server/auth/student-session";
 import { isTeacherAuthenticated } from "@/server/auth/teacher-session";
 import { getReadyDb } from "@/server/db/client";
-import type { Tx } from "@/server/db/helpers";
-import { getStudentProgressPackage } from "@/server/queries/students";
+import { persistPractice } from "@/server/db/practice";
 import {
-  lessonProgress,
-  levels,
-  practiceSessions,
-  skillScores,
-  students,
-} from "@/server/db/schema";
-import { scoreRowId } from "@/lib/sync-keys";
+  getStudentProgressPackage,
+  getWeeklyMinutesMap,
+  rowToStudent,
+} from "@/server/queries/students";
+import { students } from "@/server/db/schema";
 
 const practiceSchema = z.object({
   clientId: z.string().min(8).max(80),
@@ -27,104 +24,6 @@ const practiceSchema = z.object({
   score: z.number().int().min(0).max(100),
   createdAt: z.string().min(10).max(40),
 });
-
-type PracticeInput = z.infer<typeof practiceSchema>;
-
-/**
- * Writes one practice session against an open transaction. Idempotent: the
- * client id is the primary key, so a retried Server Action never double-counts
- * minutes.
- *
- * The three outcomes are deliberately distinct: a duplicate is a success (the
- * row is already safe), while a rejection means the academy does not know the
- * student or the level and the device must keep the row.
- */
-async function persistPractice(
-  tx: Tx,
-  input: PracticeInput,
-  source: "live" | "offline" = "live",
-): Promise<"stored" | "duplicate" | "rejected"> {
-  const studentRows = await tx
-    .select({ id: students.id })
-    .from(students)
-    .where(eq(students.id, input.studentId))
-    .limit(1);
-  const levelRows = await tx
-    .select({ id: levels.id })
-    .from(levels)
-    .where(eq(levels.id, input.levelId))
-    .limit(1);
-
-  if (!studentRows[0] || !levelRows[0]) return "rejected";
-
-  const inserted = await tx
-    .insert(practiceSessions)
-    .values({
-      id: `sess_${input.clientId}`,
-      studentId: input.studentId,
-      levelId: input.levelId,
-      skill: input.skill,
-      minutes: input.minutes,
-      score: input.score,
-      source,
-      createdAt: input.createdAt,
-    })
-    .onConflictDoNothing();
-
-  if (inserted.rowsAffected === 0) return "duplicate";
-
-  await tx
-    .update(students)
-    .set({
-      totalMinutes: sql`${students.totalMinutes} + ${input.minutes}`,
-      weeklyMinutes: sql`${students.weeklyMinutes} + ${input.minutes}`,
-      accuracy: sql`cast(round((${students.accuracy} * 4.0 + ${input.score}) / 5.0) as integer)`,
-      updatedAt: input.createdAt,
-    })
-    .where(eq(students.id, input.studentId));
-
-  await tx
-    .insert(skillScores)
-    .values({
-      // Canonical identity: the live heartbeat and a later device backup use
-      // this exact id for the same event, so `onConflictDoNothing` finally
-      // prevents the triple count it was supposed to prevent.
-      id: scoreRowId(input.clientId),
-      studentId: input.studentId,
-      skill: input.skill,
-      score: input.score,
-      source: "lesson",
-      createdAt: input.createdAt,
-      syncedFrom: source,
-    })
-    .onConflictDoNothing();
-
-  await tx
-    .insert(lessonProgress)
-    .values({
-      id: `progress_${input.studentId}_${input.levelId}`,
-      studentId: input.studentId,
-      levelId: input.levelId,
-      status: "current",
-      progress: 6,
-      bestScore: input.score,
-      minutesPracticed: input.minutes,
-      lastPracticedAt: input.createdAt,
-      updatedAt: input.createdAt,
-    })
-    .onConflictDoUpdate({
-      target: [lessonProgress.studentId, lessonProgress.levelId],
-      set: {
-        progress: sql`min(100, ${lessonProgress.progress} + 6)`,
-        minutesPracticed: sql`${lessonProgress.minutesPracticed} + ${input.minutes}`,
-        bestScore: sql`max(${lessonProgress.bestScore}, ${input.score})`,
-        lastPracticedAt: input.createdAt,
-        updatedAt: input.createdAt,
-      },
-    });
-
-  return "stored";
-}
 
 export async function fetchStudentsAction(): Promise<
   ActionResult<Student[]>
@@ -142,30 +41,21 @@ export async function fetchStudentsAction(): Promise<
     }
 
     const db = await getReadyDb();
-    const rows = await db.select().from(students);
-    const visible = teacher
-      ? rows
-      : rows.filter((row) => row.id === sessionId);
+    const [rows, weeklyMap] = await Promise.all([
+      teacher
+        ? db.select().from(students)
+        : db
+            .select()
+            .from(students)
+            .where(eq(students.id, sessionId!))
+            .limit(1),
+      getWeeklyMinutesMap(db, teacher ? undefined : [sessionId!]),
+    ]);
 
-    const data: Student[] = visible
-      .map((row) => ({
-        id: row.id,
-        name: row.name,
-        firstName: row.firstName,
-        initials: row.initials,
-        avatarTone: row.avatarTone,
-        currentLevel: row.currentLevel,
-        age: row.age ?? null,
-        // Private teacher notes never reach a student device.
-        teacherNotes: teacher ? (row.teacherNotes ?? null) : null,
-        streakDays: row.streakDays,
-        totalMinutes: row.totalMinutes,
-        accuracy: row.accuracy,
-        weeklyMinutes: row.weeklyMinutes,
-        weeklyGoalMinutes: row.weeklyGoalMinutes,
-        joinedAt: row.joinedAt,
-        updatedAt: row.updatedAt,
-      }))
+    const data: Student[] = rows
+      .map((row) =>
+        rowToStudent(row, !teacher, weeklyMap.get(row.id) ?? 0),
+      )
       .sort((a, b) => a.name.localeCompare(b.name, "es"));
     return { ok: true, data };
   } catch (error) {
@@ -248,7 +138,7 @@ export async function logPracticeAction(
     const outcome = await db.transaction((tx) =>
       persistPractice(tx, parsed.data),
     );
-    if (outcome === "rejected") {
+    if (outcome === "rejected" || outcome === "conflict") {
       // The academy does not know the student or the level. Report failure so
       // the device keeps the session in its outbox instead of losing it.
       return {
@@ -305,7 +195,7 @@ export async function syncPracticeSessionsAction(
       const rejectedClientIds: string[] = [];
       for (const item of parsed.data) {
         const outcome = await persistPractice(tx, item, "offline");
-        if (outcome === "rejected") {
+        if (outcome === "rejected" || outcome === "conflict") {
           rejected += 1;
           rejectedClientIds.push(item.clientId);
         } else {
