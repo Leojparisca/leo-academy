@@ -2,7 +2,12 @@
 
 import { Clock, Flame, Play, RotateCcw, Sparkles, Trophy, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArcadeCrownBar } from "@/components/games/arcade-hud";
 import { useAcademy } from "@/components/providers/academy-provider";
+import {
+  nearMissMessage,
+  tryCompleteDailyChallenge,
+} from "@/lib/arcade-meta";
 import {
   readBestRecord,
   saveBestRecord,
@@ -61,7 +66,9 @@ export function VibraBlitz() {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [flash, setFlash] = useState<"ok" | "bad" | "bonus" | null>(null);
   const [best, setBest] = useState<GameRecord | null>(null);
+  const [prevBestSnap, setPrevBestSnap] = useState<number | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const [dailyBonus, setDailyBonus] = useState(false);
 
   const scoreRef = useRef(0);
   const correctRef = useRef(0);
@@ -94,6 +101,7 @@ export function VibraBlitz() {
         ? Math.round((correctRef.current / totalRef.current) * 100)
         : 0;
     const prev = readBestRecord(activeStudent?.id, GAME_ID);
+    setPrevBestSnap(prev?.score ?? null);
     const beat = finalScore > 0 && (!prev || finalScore > prev.score);
     setIsNewRecord(beat);
 
@@ -105,11 +113,16 @@ export function VibraBlitz() {
         links: bestComboRef.current,
       });
       if (saved) setBest(saved);
+      const daily = tryCompleteDailyChallenge(activeStudent?.id, GAME_ID, finalScore);
+      setDailyBonus(Boolean(daily));
+      const baseXp = Math.max(15, Math.min(120, Math.round(correctRef.current * 4)));
       void recordGameResult({
         skill: "harmony",
         accuracy,
-        xp: Math.max(15, Math.min(120, Math.round(correctRef.current * 4))),
-        detail: `Vibra Blitz · ${correctRef.current} aciertos`,
+        xp: baseXp + (daily ? daily.xpBonus : 0),
+        detail: daily
+          ? `Vibra Blitz · ${correctRef.current} aciertos (+Reto Diario)`
+          : `Vibra Blitz · ${correctRef.current} aciertos`,
       });
     }
   }, [activeStudent?.id, recordGameResult]);
@@ -136,6 +149,8 @@ export function VibraBlitz() {
     correctRef.current = 0;
     totalRef.current = 0;
     bestComboRef.current = 0;
+    setDailyBonus(false);
+    setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
 
     setScore(0);
     setCombo(0);
@@ -197,6 +212,7 @@ export function VibraBlitz() {
 
   const showSuspense = combo >= 5 || correctCount >= 6;
   const pct = Math.min(100, Math.round((timeLeft / START_SECONDS) * 100));
+  const nearMiss = !isNewRecord ? nearMissMessage(GAME_ID, score, prevBestSnap) : null;
 
   return (
     <div className="space-y-4">
@@ -251,6 +267,15 @@ export function VibraBlitz() {
               timeLeft <= 7 ? "bg-rose-500" : combo >= 3 ? "bg-amber-500" : "bg-[#2563EB]",
             )}
             style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        <div className="mt-3">
+          <ArcadeCrownBar
+            gameId={GAME_ID}
+            score={score}
+            prevBest={prevBestSnap}
+            active={phase === "playing"}
           />
         </div>
 
@@ -342,25 +367,37 @@ export function VibraBlitz() {
 
         {phase === "over" && (
           <div className="py-5 text-center">
-            {isNewRecord && (
-              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
-                <Sparkles size={11} />
-                ¡NUEVO RÉCORD!
-              </span>
-            )}
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+              {isNewRecord && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                  <Sparkles size={11} />
+                  ¡NUEVO RÉCORD!
+                </span>
+              )}
+              {dailyBonus && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                  ⚡ RETO DIARIO +80 XP
+                </span>
+              )}
+            </div>
             <p className="font-display text-[44px] font-bold leading-none tabular-nums text-[#0F172A]">
               {score} pts
             </p>
             <p className="mt-1.5 text-[13px] text-[#5B6B82]">
               {correctCount} de {totalCount} aciertos · Mejor racha: {bestCombo}
             </p>
+            {nearMiss && (
+              <p className="mt-2 text-[12px] font-semibold text-amber-700">
+                {nearMiss}
+              </p>
+            )}
             <button
               type="button"
               onClick={startGame}
               className="neu-button neu-button--primary mt-5 w-full"
             >
               <RotateCcw size={15} />
-              Otra ronda de 30s
+              Revancha inmediata
             </button>
           </div>
         )}

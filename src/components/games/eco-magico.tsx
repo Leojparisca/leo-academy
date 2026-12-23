@@ -2,7 +2,12 @@
 
 import { Flame, Play, RotateCcw, Sparkles, Trophy, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArcadeCrownBar } from "@/components/games/arcade-hud";
 import { useAcademy } from "@/components/providers/academy-provider";
+import {
+  nearMissMessage,
+  tryCompleteDailyChallenge,
+} from "@/lib/arcade-meta";
 import {
   readBestRecord,
   saveBestRecord,
@@ -106,7 +111,9 @@ export function EcoMagico() {
   const [litPad, setLitPad] = useState<number | null>(null);
   const [stepProgress, setStepProgress] = useState(0);
   const [best, setBest] = useState<GameRecord | null>(null);
+  const [prevBestSnap, setPrevBestSnap] = useState<number | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const [dailyBonus, setDailyBonus] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
 
   const sequenceRef = useRef<number[]>([]);
@@ -160,6 +167,8 @@ export function EcoMagico() {
     audioRef.current.unlock();
     clearTimers();
     setIsNewRecord(false);
+    setDailyBonus(false);
+    setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
     setBanner(null);
     const first = Math.floor(Math.random() * pads.length);
     sequenceRef.current = [first];
@@ -188,6 +197,7 @@ export function EcoMagico() {
       const finalScore = score;
       const reachedRound = Math.max(0, round - 1);
       const prev = readBestRecord(activeStudent?.id, GAME_ID);
+      setPrevBestSnap(prev?.score ?? null);
       const beat = finalScore > 0 && (!prev || finalScore > prev.score);
       setIsNewRecord(beat);
       if (finalScore > 0) {
@@ -198,11 +208,16 @@ export function EcoMagico() {
           links: reachedRound,
         });
         if (saved) setBest(saved);
+        const daily = tryCompleteDailyChallenge(activeStudent?.id, GAME_ID, finalScore);
+        setDailyBonus(Boolean(daily));
+        const baseXp = Math.max(15, Math.min(120, reachedRound * 14));
         void recordGameResult({
           skill: "melody",
           accuracy: Math.min(100, 65 + reachedRound * 5),
-          xp: Math.max(15, Math.min(120, reachedRound * 14)),
-          detail: `Eco Mágico · Ronda ${reachedRound}`,
+          xp: baseXp + (daily ? daily.xpBonus : 0),
+          detail: daily
+            ? `Eco Mágico · Ronda ${reachedRound} (+Reto Diario)`
+            : `Eco Mágico · Ronda ${reachedRound}`,
         });
       }
       return;
@@ -238,6 +253,8 @@ export function EcoMagico() {
       timersRef.current.push(nextTimer);
     }
   };
+
+  const nearMiss = !isNewRecord ? nearMissMessage(GAME_ID, score, prevBestSnap) : null;
 
   return (
     <div className="space-y-4">
@@ -310,6 +327,15 @@ export function EcoMagico() {
           </div>
         </div>
 
+        <div className="mt-3">
+          <ArcadeCrownBar
+            gameId={GAME_ID}
+            score={score}
+            prevBest={prevBestSnap}
+            active={phase === "showing" || phase === "playing"}
+          />
+        </div>
+
         {/* Glowing Simon-style musical pads */}
         <div
           className={cn(
@@ -377,22 +403,34 @@ export function EcoMagico() {
 
         {phase === "over" && (
           <div className="mt-5 rounded-2xl border border-[#E2E8F0] bg-[#F5F7FC] p-4 text-center">
-            {isNewRecord && (
-              <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
-                <Sparkles size={11} />
-                ¡NUEVO RÉCORD!
-              </span>
-            )}
+            <div className="mb-1.5 flex flex-wrap items-center justify-center gap-1.5">
+              {isNewRecord && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                  <Sparkles size={11} />
+                  ¡NUEVO RÉCORD!
+                </span>
+              )}
+              {dailyBonus && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                  ⚡ RETO DIARIO +80 XP
+                </span>
+              )}
+            </div>
             <p className="text-[14px] font-bold text-[#0F172A]">
               Llegaste a la ronda {round} · {score} puntos
             </p>
+            {nearMiss && (
+              <p className="mt-1.5 text-[12px] font-semibold text-amber-700">
+                {nearMiss}
+              </p>
+            )}
             <button
               type="button"
               onClick={startGame}
               className="neu-button neu-button--primary mt-3 w-full"
             >
               <RotateCcw size={15} />
-              Intentar de nuevo
+              Revancha inmediata
             </button>
           </div>
         )}

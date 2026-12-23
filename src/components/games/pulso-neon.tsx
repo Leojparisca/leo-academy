@@ -2,7 +2,12 @@
 
 import { Flame, Heart, Play, RotateCcw, Sparkles, Trophy, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArcadeCrownBar } from "@/components/games/arcade-hud";
 import { useAcademy } from "@/components/providers/academy-provider";
+import {
+  nearMissMessage,
+  tryCompleteDailyChallenge,
+} from "@/lib/arcade-meta";
 import {
   readBestRecord,
   saveBestRecord,
@@ -67,7 +72,9 @@ export function PulsoNeon() {
   const [bpm, setBpm] = useState(START_BPM);
   const [judge, setJudge] = useState<{ id: number; text: string; tone: "perfect" | "good" | "miss" } | null>(null);
   const [best, setBest] = useState<GameRecord | null>(null);
+  const [prevBestSnap, setPrevBestSnap] = useState<number | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const [dailyBonus, setDailyBonus] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -109,6 +116,7 @@ export function PulsoNeon() {
     const total = Math.max(1, s.hits + s.misses);
     const accuracy = Math.round((s.hits / total) * 100);
     const prev = readBestRecord(activeStudent?.id, GAME_ID);
+    setPrevBestSnap(prev?.score ?? null);
     const beat = s.score > 0 && (!prev || s.score > prev.score);
     setIsNewRecord(beat);
 
@@ -120,11 +128,16 @@ export function PulsoNeon() {
         links: s.bestCombo,
       });
       if (saved) setBest(saved);
+      const daily = tryCompleteDailyChallenge(activeStudent?.id, GAME_ID, s.score);
+      setDailyBonus(Boolean(daily));
+      const baseXp = Math.max(15, Math.min(120, Math.round(s.hits * 2.2)));
       void recordGameResult({
         skill: "rhythm",
         accuracy,
-        xp: Math.max(15, Math.min(120, Math.round(s.hits * 2.2))),
-        detail: `Pulso Neón · ${s.bpm} BPM`,
+        xp: baseXp + (daily ? daily.xpBonus : 0),
+        detail: daily
+          ? `Pulso Neón · ${s.bpm} BPM (+Reto Diario)`
+          : `Pulso Neón · ${s.bpm} BPM`,
       });
     }
   }, [activeStudent?.id, recordGameResult]);
@@ -214,6 +227,8 @@ export function PulsoNeon() {
     setBpm(START_BPM);
     setJudge(null);
     setIsNewRecord(false);
+    setDailyBonus(false);
+    setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
   };
 
   const handleTap = useCallback(() => {
@@ -435,6 +450,8 @@ export function PulsoNeon() {
     };
   }, [endGame, scheduleBar, showJudge]);
 
+  const nearMiss = !isNewRecord ? nearMissMessage(GAME_ID, score, prevBestSnap) : null;
+
   return (
     <div className="space-y-4">
       {/* Top HUD */}
@@ -470,6 +487,13 @@ export function PulsoNeon() {
           )}
         </div>
       </div>
+
+      <ArcadeCrownBar
+        gameId={GAME_ID}
+        score={score}
+        prevBest={prevBestSnap}
+        active={phase === "playing"}
+      />
 
       {/* Neon Track Canvas */}
       <div className="relative overflow-hidden rounded-3xl border border-[#1E293B] bg-[#0F172A] shadow-[0_16px_40px_rgba(15,23,42,0.22)]">
@@ -523,25 +547,37 @@ export function PulsoNeon() {
         <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-sm">
           {phase === "over" ? (
             <>
-              {isNewRecord && (
-                <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
-                  <Sparkles size={11} />
-                  ¡NUEVO RÉCORD!
-                </span>
-              )}
+              <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+                {isNewRecord && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                    <Sparkles size={11} />
+                    ¡NUEVO RÉCORD!
+                  </span>
+                )}
+                {dailyBonus && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-0.5 text-[11px] font-extrabold text-[#0B0F19]">
+                    ⚡ RETO DIARIO +80 XP
+                  </span>
+                )}
+              </div>
               <p className="font-display text-[36px] font-bold leading-none text-[#0F172A]">
                 {score} pts
               </p>
               <p className="mt-1 text-[12px] text-[#5B6B82]">
                 Velocidad máxima: {bpm} BPM · Mejor racha: {stateRef.current.bestCombo}
               </p>
+              {nearMiss && (
+                <p className="mt-2 text-[12px] font-semibold text-amber-700">
+                  {nearMiss}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={startGame}
                 className="neu-button neu-button--primary mt-4 w-full"
               >
                 <RotateCcw size={15} />
-                Jugar otra vez
+                Revancha inmediata
               </button>
             </>
           ) : (

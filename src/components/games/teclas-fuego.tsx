@@ -1,8 +1,14 @@
 "use client";
 
-import { Flame, Music, Play, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { Flame, Lock, Music, RotateCcw, Sparkles, Trophy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArcadeCrownBar } from "@/components/games/arcade-hud";
 import { useAcademy } from "@/components/providers/academy-provider";
+import {
+  countTotalCrowns,
+  nearMissMessage,
+  tryCompleteDailyChallenge,
+} from "@/lib/arcade-meta";
 import {
   readBestRecord,
   saveBestRecord,
@@ -18,6 +24,7 @@ type Song = {
   id: string;
   title: string;
   tag: string;
+  crownsRequired: number;
   baseSpeed: number; // tiles per second
   notes: number[]; // MIDI notes
 };
@@ -27,6 +34,7 @@ const SONGS: Song[] = [
     id: "oda",
     title: "Oda a la Alegría",
     tag: "Fácil",
+    crownsRequired: 0,
     baseSpeed: 2.35,
     notes: [
       64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62,
@@ -37,6 +45,7 @@ const SONGS: Song[] = [
     id: "estrellita",
     title: "Estrellita",
     tag: "Fácil",
+    crownsRequired: 0,
     baseSpeed: 2.25,
     notes: [
       60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60,
@@ -45,9 +54,23 @@ const SONGS: Song[] = [
     ],
   },
   {
+    id: "cumple",
+    title: "Cumpleaños Feliz",
+    tag: "Clásico",
+    crownsRequired: 0,
+    baseSpeed: 2.4,
+    notes: [
+      60, 60, 62, 60, 65, 64,
+      60, 60, 62, 60, 67, 65,
+      60, 60, 72, 69, 65, 64, 62,
+      70, 70, 69, 65, 67, 65,
+    ],
+  },
+  {
     id: "elisa",
     title: "Para Elisa",
     tag: "Medio",
+    crownsRequired: 1,
     baseSpeed: 2.8,
     notes: [
       76, 75, 76, 75, 76, 71, 74, 72, 69, 60, 64, 69, 71, 64, 68, 71, 72,
@@ -58,6 +81,7 @@ const SONGS: Song[] = [
     id: "canon",
     title: "Canon en Do",
     tag: "Medio",
+    crownsRequired: 2,
     baseSpeed: 2.55,
     notes: [
       76, 74, 72, 71, 69, 67, 69, 71,
@@ -67,15 +91,26 @@ const SONGS: Song[] = [
     ],
   },
   {
-    id: "cumple",
-    title: "Cumpleaños Feliz",
-    tag: "Clásico",
-    baseSpeed: 2.4,
+    id: "pirata",
+    title: "Aventura Pirata",
+    tag: "Rápido",
+    crownsRequired: 3,
+    baseSpeed: 2.95,
     notes: [
-      60, 60, 62, 60, 65, 64,
-      60, 60, 62, 60, 67, 65,
-      60, 60, 72, 69, 65, 64, 62,
-      70, 70, 69, 65, 67, 65,
+      62, 65, 67, 67, 67, 69, 70, 70, 70, 72, 69, 69, 67, 65, 67,
+      62, 65, 67, 67, 67, 70, 72, 72, 72, 74, 70, 70, 69, 67, 69,
+    ],
+  },
+  {
+    id: "magico",
+    title: "Tema Mágico",
+    tag: "Épico",
+    crownsRequired: 5,
+    baseSpeed: 3.1,
+    notes: [
+      64, 69, 72, 71, 69, 76, 74, 71,
+      69, 72, 71, 68, 71, 64,
+      64, 69, 72, 71, 69, 76, 79, 78, 77, 73, 77, 76, 75, 63, 72, 69,
     ],
   },
 ];
@@ -129,6 +164,10 @@ export function TeclasFuego() {
   const [turboLevel, setTurboLevel] = useState(1);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [best, setBest] = useState<GameRecord | null>(null);
+  const [prevBestSnap, setPrevBestSnap] = useState<number | null>(null);
+  const [dailyBonus, setDailyBonus] = useState(false);
+  const [totalCrowns, setTotalCrowns] = useState(0);
+  const [lockHint, setLockHint] = useState<string | null>(null);
   const [overReason, setOverReason] = useState<"miss" | "wrong">("miss");
 
   const song = SONGS[songIdx];
@@ -157,6 +196,7 @@ export function TeclasFuego() {
 
   useEffect(() => {
     setBest(readBestRecord(activeStudent?.id, GAME_ID));
+    setTotalCrowns(countTotalCrowns(activeStudent?.id));
   }, [activeStudent?.id]);
 
   const spawnTile = useCallback(
@@ -213,6 +253,8 @@ export function TeclasFuego() {
       setCombo(0);
       setTurboLevel(1);
       setIsNewRecord(false);
+      setDailyBonus(false);
+      setPrevBestSnap(readBestRecord(activeStudent?.id, GAME_ID)?.score ?? null);
     },
     [spawnTile],
   );
@@ -235,6 +277,7 @@ export function TeclasFuego() {
       const finalScore = s.score;
       const accuracy = Math.min(100, Math.max(55, 65 + Math.round(s.hits * 0.7)));
       const prevBest = readBestRecord(activeStudent?.id, GAME_ID);
+      setPrevBestSnap(prevBest?.score ?? null);
       const beatRecord = finalScore > 0 && (!prevBest || finalScore > prevBest.score);
       setIsNewRecord(beatRecord);
 
@@ -246,12 +289,17 @@ export function TeclasFuego() {
           links: s.bestCombo,
         });
         if (saved) setBest(saved);
-        const xp = Math.max(10, Math.min(120, Math.round(s.hits * 1.6)));
+        setTotalCrowns(countTotalCrowns(activeStudent?.id));
+        const daily = tryCompleteDailyChallenge(activeStudent?.id, GAME_ID, finalScore);
+        setDailyBonus(Boolean(daily));
+        const baseXp = Math.max(10, Math.min(120, Math.round(s.hits * 1.6)));
         void recordGameResult({
           skill: "melody",
           accuracy,
-          xp,
-          detail: `Teclas de Fuego · ${song.title}`,
+          xp: baseXp + (daily ? daily.xpBonus : 0),
+          detail: daily
+            ? `Teclas de Fuego · ${song.title} (+Reto Diario)`
+            : `Teclas de Fuego · ${song.title}`,
         });
       }
     },
@@ -521,27 +569,65 @@ export function TeclasFuego() {
     handleLaneTap(lane);
   };
 
+  const nearMiss = !isNewRecord ? nearMissMessage(GAME_ID, score, prevBestSnap) : null;
+
   return (
     <div className="space-y-3">
-      {/* Song selector */}
+      {/* Song selector with crown unlocks */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        {SONGS.map((item, idx) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setSongIdx(idx)}
-            className={cn(
-              "flex-none rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors",
-              songIdx === idx
-                ? "border-[#0B0F19] bg-[#0B0F19] text-white"
-                : "border-[#E2E8F0] bg-white text-[#5B6B82] hover:text-[#0F172A]",
-            )}
-          >
-            <Music size={11} className="mr-1 inline" />
-            {item.title}
-          </button>
-        ))}
+        {SONGS.map((item, idx) => {
+          const locked = totalCrowns < item.crownsRequired;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (locked) {
+                  setLockHint(
+                    `Consigue ${item.crownsRequired} ${item.crownsRequired === 1 ? "corona" : "coronas"} en cualquier juego para desbloquear "${item.title}" (llevas ${totalCrowns}).`,
+                  );
+                  return;
+                }
+                setLockHint(null);
+                setSongIdx(idx);
+              }}
+              className={cn(
+                "flex-none rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                locked
+                  ? "border-[#E2E8F0] bg-[#F5F7FC] text-[#94A3B8]"
+                  : songIdx === idx
+                    ? "border-[#0B0F19] bg-[#0B0F19] text-white"
+                    : "border-[#E2E8F0] bg-white text-[#5B6B82] hover:text-[#0F172A]",
+              )}
+            >
+              {locked ? (
+                <Lock size={11} className="mr-1 inline" />
+              ) : (
+                <Music size={11} className="mr-1 inline" />
+              )}
+              {item.title}
+              {locked && (
+                <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                  {item.crownsRequired}👑
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
+
+      {lockHint && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-900">
+          🔒 {lockHint}
+        </p>
+      )}
+
+      <ArcadeCrownBar
+        gameId={GAME_ID}
+        score={score}
+        prevBest={prevBestSnap}
+        active={phase === "playing"}
+      />
 
       {/* Arcade Stage */}
       <div className="relative overflow-hidden rounded-3xl border border-[#1E293B] bg-[#0B1120] shadow-[0_18px_45px_rgba(11,15,25,0.28)]">
@@ -582,13 +668,20 @@ export function TeclasFuego() {
 
         {/* Game Over overlay */}
         {phase === "over" && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B1120]/85 p-6 text-center backdrop-blur-sm">
-            {isNewRecord && (
-              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#0B0F19]">
-                <Sparkles size={12} />
-                ¡NUEVO RÉCORD!
-              </span>
-            )}
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B1120]/88 p-6 text-center backdrop-blur-sm">
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+              {isNewRecord && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#0B0F19]">
+                  <Sparkles size={12} />
+                  ¡NUEVO RÉCORD!
+                </span>
+              )}
+              {dailyBonus && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-extrabold text-[#0B0F19]">
+                  ⚡ RETO DIARIO +80 XP
+                </span>
+              )}
+            </div>
             <p className="text-[12px] font-semibold uppercase tracking-wider text-sky-300">
               {overReason === "wrong" ? "Tocaste fuera de la ficha" : "¡Se escapó una nota!"}
             </p>
@@ -598,6 +691,11 @@ export function TeclasFuego() {
             <p className="mt-1 text-[12px] text-white/70">
               {song.title} · Mejor racha: {stateRef.current.bestCombo}
             </p>
+            {nearMiss && (
+              <p className="mt-2.5 max-w-[260px] rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-semibold text-amber-300">
+                {nearMiss}
+              </p>
+            )}
 
             <button
               type="button"
@@ -605,7 +703,7 @@ export function TeclasFuego() {
               className="mt-5 flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[14px] font-bold text-[#0B0F19] shadow-lg transition-transform active:scale-95"
             >
               <RotateCcw size={16} />
-              Jugar otra vez
+              Revancha inmediata
             </button>
           </div>
         )}
