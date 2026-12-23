@@ -118,7 +118,7 @@ export function MiniStaff({
       </svg>
 
       {label && (
-        <span className="pointer-events-none absolute bottom-2 right-3 rounded-full border border-cyan-300/15 bg-[#040b13]/80 px-2 py-0.5 text-[7.5px] font-semibold uppercase tracking-[0.18em] text-glow">
+        <span className="pointer-events-none absolute bottom-2 right-3 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2563EB]">
           {label}
         </span>
       )}

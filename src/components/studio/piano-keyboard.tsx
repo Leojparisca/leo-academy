@@ -246,11 +246,10 @@ export function PianoKeyboard({
               <span
                 aria-hidden
                 className={cn(
-                  "pointer-events-none absolute left-1/2 top-[64%] z-[2] grid -translate-x-1/2 place-items-center rounded-full border border-cyan-300/40 bg-[#0a2238]/95 font-bold tabular-nums text-cyan-100",
-                  "shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_5px_rgba(2,6,12,0.55),0_0_12px_rgba(56,189,248,0.18)]",
+                  "pointer-events-none absolute left-1/2 top-[64%] z-[2] grid -translate-x-1/2 place-items-center rounded-full border border-[#BFDBFE] bg-[#EAF1FF] font-bold tabular-nums text-[#2563EB]",
                   immersive
-                    ? "h-4 w-4 text-[8px]"
-                    : "h-[13px] w-[13px] text-[7px]",
+                    ? "h-5 w-5 text-[10px]"
+                    : "h-4 w-4 text-[10px]",
                 )}
               >
                 {finger}
@@ -261,10 +260,10 @@ export function PianoKeyboard({
                 className={cn(
                   "pointer-events-none select-none font-semibold tracking-[0.06em] transition-colors duration-200",
                   immersive
-                    ? "text-[10px]"
+                    ? "text-[11px]"
                     : octaves === 1
-                      ? "text-[7.5px]"
-                      : "text-[6px]",
+                      ? "text-[10px]"
+                      : "text-[10px]",
                   active ? "text-[#2563EB]" : "text-[#5B6B82]",
                   key.pc === 0 && "font-bold text-[#0F172A]",
                 )}
@@ -302,7 +301,7 @@ export function PianoKeyboard({
             {label && octaves === 1 && (
               <span
                 className={cn(
-                  "pointer-events-none select-none pb-1 text-[7px] font-semibold tracking-[0.04em] transition-colors duration-200",
+                  "pointer-events-none select-none pb-1 text-[10px] font-semibold tracking-[0.04em] transition-colors duration-200",
                   active ? "text-white" : "text-white/55",
                 )}
               >

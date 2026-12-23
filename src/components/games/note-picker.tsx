@@ -97,7 +97,7 @@ export function NotePicker({
               {finger && (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute left-1/2 top-[35%] z-[2] grid h-[13px] w-[13px] -translate-x-1/2 place-items-center rounded-full border border-cyan-400/40 bg-[#0a2238]/95 text-[7px] font-bold tabular-nums text-cyan-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_5px_rgba(2,6,12,0.5)]"
+                  className="pointer-events-none absolute left-1/2 top-[35%] z-[2] grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full border border-[#BFDBFE] bg-[#EAF1FF] text-[10px] font-bold tabular-nums text-[#2563EB]"
                 >
                   {finger}
                 </span>
@@ -124,7 +124,7 @@ export function NotePicker({
                   ? "note-key-black--active text-[#d9f4ff]"
                   : hint
                     ? "note-key-black--hint text-[#d9f4ff]"
-                    : "text-white/35",
+                    : "text-[#5B6B82]",
               )}
               style={{
                 left: `calc(${((after + 1) / 7) * 100}% - 4.1%)`,

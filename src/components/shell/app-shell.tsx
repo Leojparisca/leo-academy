@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useAcademy } from "@/components/providers/academy-provider";
 import { BottomNav } from "@/components/shell/bottom-nav";
-import { Header } from "@/components/shell/header";
 import { NeoToast } from "@/components/shell/neo-toast";
 import { StudentTour } from "@/components/shell/student-tour";
 import { StudentWelcome } from "@/components/shell/student-welcome";
@@ -45,6 +44,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const hideBottomNav = pathname.startsWith("/profesor");
+
   return (
     <div className="relative min-h-dvh overflow-x-clip">
       <a
@@ -58,16 +59,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <AudioGuard />
 
-      <Header />
-
       <main
         id="contenido"
-        className="relative z-10 mx-auto w-full max-w-[560px] px-5 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(env(safe-area-inset-top,0px)+4.75rem)] sm:px-7"
+        className={
+          hideBottomNav
+            ? "relative z-10 mx-auto w-full max-w-[560px] px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] sm:px-7"
+            : "relative z-10 mx-auto w-full max-w-[560px] px-5 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] sm:px-7"
+        }
       >
         {children}
       </main>
 
-      <BottomNav />
+      {!hideBottomNav && <BottomNav />}
       <NeoToast />
       <StudentTour />
 

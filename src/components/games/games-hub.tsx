@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import {
+  ArrowLeft,
   AudioLines,
   ChevronRight,
   Gem,
@@ -16,7 +17,6 @@ import { ChordArchitect } from "@/components/games/chord-architect";
 import { GroovePadDual } from "@/components/games/groove-pad-dual";
 import { GroupClass } from "@/components/games/group-class";
 import { IntervalHunter } from "@/components/games/interval-hunter";
-import { cn } from "@/lib/utils";
 
 type GameId = "cascada" | "ritmo" | "melodia" | "armonia";
 
@@ -53,8 +53,42 @@ const GAMES: Array<{
 ];
 
 export function GamesHub() {
-  const [tab, setTab] = useState<GameId>("ritmo");
-  const [showGroup, setShowGroup] = useState(false);
+  const [activeView, setActiveView] = useState<GameId | "group" | null>(null);
+
+  const openView = (next: GameId | "group") => {
+    setActiveView(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  if (activeView !== null) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => setActiveView(null)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] shadow-sm transition-colors hover:bg-[#F5F7FC]"
+          >
+            <ArrowLeft size={15} />
+            Juegos
+          </button>
+        </div>
+
+        <motion.div
+          key={activeView}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          {activeView === "group" && <GroupClass />}
+          {activeView === "ritmo" && <GroovePadDual />}
+          {activeView === "melodia" && <IntervalHunter />}
+          {activeView === "armonia" && <ChordArchitect />}
+          {activeView === "cascada" && <CascadaZafiro />}
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -67,7 +101,6 @@ export function GamesHub() {
         </p>
       </header>
 
-      {/* Top Featured Group Card */}
       <section className="rounded-3xl border border-[#DBEAFE] bg-gradient-to-b from-[#EAF1FF] to-[#FFFFFF] p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-white text-[#2563EB] shadow-sm">
@@ -84,43 +117,22 @@ export function GamesHub() {
         </div>
         <button
           type="button"
-          onClick={() => {
-            setShowGroup(true);
-            window.setTimeout(() => {
-              document
-                .getElementById("grupo-activo")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }, 60);
-          }}
+          onClick={() => openView("group")}
           className="neu-button neu-button--primary mt-4 w-full"
         >
           Iniciar grupo
         </button>
       </section>
 
-      {/* 4 Clean White Game Cards */}
       <section aria-label="Elige un juego" className="space-y-2.5">
         {GAMES.map((game) => {
-          const active = tab === game.id && !showGroup;
           const Icon = game.icon;
           return (
             <button
               key={game.id}
               type="button"
-              onClick={() => {
-                setShowGroup(false);
-                setTab(game.id);
-                window.setTimeout(() => {
-                  document
-                    .getElementById("juego-activo")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }, 60);
-              }}
-              aria-pressed={active}
-              className={cn(
-                "flex w-full items-center gap-3.5 rounded-3xl border bg-white p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)] transition-all active:scale-[0.99]",
-                active ? "border-[#2563EB]" : "border-[#E2E8F0]",
-              )}
+              onClick={() => openView(game.id)}
+              className="flex w-full items-center gap-3.5 rounded-3xl border border-[#E2E8F0] bg-white p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)] transition-all active:scale-[0.99]"
             >
               <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-[#EAF1FF] text-[#2563EB]">
                 <Icon size={20} />
@@ -135,37 +147,11 @@ export function GamesHub() {
                 </span>
               </span>
 
-              <ChevronRight
-                size={18}
-                className={cn(
-                  "flex-none transition-colors",
-                  active ? "text-[#2563EB]" : "text-[#94A3B8]",
-                )}
-              />
+              <ChevronRight size={18} className="flex-none text-[#94A3B8]" />
             </button>
           );
         })}
       </section>
-
-      {showGroup ? (
-        <section id="grupo-activo" className="scroll-mt-24">
-          <GroupClass />
-        </section>
-      ) : (
-        <section id="juego-activo" aria-label="Juego activo" className="scroll-mt-24">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
-          >
-            {tab === "ritmo" && <GroovePadDual />}
-            {tab === "melodia" && <IntervalHunter />}
-            {tab === "armonia" && <ChordArchitect />}
-            {tab === "cascada" && <CascadaZafiro />}
-          </motion.div>
-        </section>
-      )}
     </div>
   );
 }

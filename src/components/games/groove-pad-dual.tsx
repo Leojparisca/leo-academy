@@ -650,7 +650,7 @@ export function GroovePadDual({
                 initial={{ opacity: 0, y: 8, scale: 0.9 }}
                 animate={{ opacity: 1, y: -18, scale: 1 }}
                 exit={{ opacity: 0 }}
-                className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 rounded-full border border-white/10 bg-[#040b13]/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] backdrop-blur"
+                className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#0F172A] shadow-sm"
                 style={{ color: judge.tone }}
               >
                 {judge.label}

@@ -116,7 +116,7 @@ export function LabStudio({ active = true }: { active?: boolean }) {
               onClick={() => setMinor(false)}
               aria-pressed={!minor}
               className={cn(
-                "rounded-[8px] px-2 py-1.5 text-[7.5px] font-semibold uppercase tracking-[0.1em] transition-all",
+                "rounded-[8px] px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-all",
                 !minor ? "bg-white/[0.08] text-ivory" : "text-faint",
               )}
             >
@@ -127,7 +127,7 @@ export function LabStudio({ active = true }: { active?: boolean }) {
               onClick={() => setMinor(true)}
               aria-pressed={minor}
               className={cn(
-                "rounded-[8px] px-2 py-1.5 text-[7.5px] font-semibold uppercase tracking-[0.1em] transition-all",
+                "rounded-[8px] px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-all",
                 minor ? "bg-white/[0.08] text-ivory" : "text-faint",
               )}
             >
@@ -200,7 +200,7 @@ export function LabStudio({ active = true }: { active?: boolean }) {
                   "transition-all duration-300",
                   active
                     ? "border-cyan-200/35 bg-[linear-gradient(145deg,#1482ff,#0a4fb2)] text-white shadow-[0_0_22px_rgba(13,110,253,0.4),inset_0_1px_0_rgba(255,255,255,0.35)]"
-                    : "border-white/[0.06] bg-[linear-gradient(145deg,#10233d,#091424)] text-muted shadow-[3px_3px_7px_#03070D,-2px_-2px_6px_rgba(30,95,180,0.12)] hover:border-white/12 hover:text-ivory",
+                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82] hover:border-[#CBD5E1] hover:text-[#0F172A]",
                 )}
                 style={{ left: `${left}%`, top: `${top}%` }}
               >

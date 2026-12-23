@@ -150,15 +150,15 @@ export function BulkAttendance({
 
   return (
     <>
-      <div className="mt-3 flex items-center gap-3 rounded-3xl border border-white/[0.08] bg-[#0E1524]/80 p-3.5 backdrop-blur-xl">
-        <span className="grid h-11 w-11 flex-none place-items-center rounded-full border border-sky-400/25 bg-sky-400/10 text-sky-300">
+      <div className="mt-3 flex items-center gap-3 rounded-3xl border border-[#E2E8F0] bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+        <span className="grid h-11 w-11 flex-none place-items-center rounded-full border border-[#DBEAFE] bg-[#EAF1FF] text-[#2563EB]">
           <Users size={19} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold leading-tight text-white">
+          <p className="text-[14px] font-bold leading-tight text-[#0F172A]">
             Pasar Lista Grupal
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-300">
+          <p className="mt-0.5 text-[12px] text-[#5B6B82]">
             Toda la clase en un toque
           </p>
         </div>
@@ -166,7 +166,7 @@ export function BulkAttendance({
           type="button"
           onClick={openModal}
           disabled={disabled || students.length === 0}
-          className="flex h-11 min-h-0 flex-none items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 px-4 text-[11px] font-bold text-white shadow-lg shadow-blue-500/25 transition-transform active:scale-95 disabled:opacity-50"
+          className="flex h-11 min-h-0 flex-none items-center gap-1.5 rounded-full bg-[#0B0F19] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#172033] disabled:opacity-50"
         >
           <CalendarCheck size={14} />
           Pasar lista
@@ -181,7 +181,7 @@ export function BulkAttendance({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[120] flex items-end justify-center bg-[#02050b]/80 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+                className="fixed inset-0 z-[120] flex items-end justify-center bg-[#0F172A]/40 p-0 backdrop-blur-sm sm:items-center sm:p-5"
                 role="presentation"
                 onPointerDown={(event) => {
                   if (event.target === event.currentTarget) setOpen(false);
@@ -195,20 +195,20 @@ export function BulkAttendance({
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="bulk-attendance-title"
-                  className="flex max-h-[92dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#0B111D]/95 shadow-2xl shadow-black/80 backdrop-blur-2xl sm:rounded-3xl"
+                  className="flex max-h-[92dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-3xl border border-[#E2E8F0] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.14)] sm:rounded-3xl"
                 >
-                  <header className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+                  <header className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4">
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5B6B82]">
                         Asistencia del salón
                       </p>
                       <h2
                         id="bulk-attendance-title"
-                        className="mt-1.5 text-2xl font-bold leading-tight text-white"
+                        className="mt-1.5 font-display text-2xl font-bold leading-tight text-[#0F172A]"
                       >
                         Pasar Lista Grupal
                       </h2>
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-1 text-[12px] text-[#5B6B82]">
                         {students.length} alumnos · guarda local y nube a la vez
                       </p>
                     </div>
@@ -216,7 +216,7 @@ export function BulkAttendance({
                       type="button"
                       onClick={() => setOpen(false)}
                       aria-label="Cerrar pasar lista"
-                      className="grid h-10 w-10 flex-none place-items-center rounded-full border border-white/[0.08] bg-white/[0.04] text-slate-300 transition-colors hover:text-white"
+                      className="grid h-10 w-10 flex-none place-items-center rounded-full border border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82] transition-colors hover:text-[#0F172A]"
                     >
                       <X size={17} />
                     </button>
@@ -225,12 +225,12 @@ export function BulkAttendance({
                   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block">
-                        <span className="mb-1.5 block text-[7px] font-semibold uppercase tracking-[0.15em] text-faint">
+                        <span className="mb-1.5 block text-[11px] font-semibold text-[#5B6B82]">
                           Fecha
                         </span>
                         <input
                           type="date"
-                          className="neu-input min-w-0 px-2.5 text-[11px]"
+                          className="neu-input min-w-0 px-2.5 text-[12px]"
                           value={form.date}
                           onChange={(event) =>
                             setForm((current) => ({
@@ -242,7 +242,7 @@ export function BulkAttendance({
                         />
                       </label>
                       <div>
-                        <span className="mb-1.5 block text-[7px] font-semibold uppercase tracking-[0.15em] text-faint">
+                        <span className="mb-1.5 block text-[11px] font-semibold text-[#5B6B82]">
                           Modalidad
                         </span>
                         <div className="grid grid-cols-2 gap-1">
@@ -271,15 +271,15 @@ export function BulkAttendance({
                                 }
                                 aria-pressed={active}
                                 className={cn(
-                                  "flex min-h-[34px] items-center justify-center gap-1 rounded-[9px] border px-1 text-[7.5px] font-semibold transition-colors",
+                                  "flex min-h-[38px] items-center justify-center gap-1 rounded-xl border px-1.5 text-[11px] font-semibold transition-colors",
                                   active
-                                    ? "border-cyan-300/30 bg-cyan-300/[0.06] text-ivory"
-                                    : "border-white/[0.06] bg-white/[0.015] text-faint",
+                                    ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
+                                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
                                 )}
                               >
                                 <option.icon
-                                  size={11}
-                                  className={active ? "text-glow" : "text-faint"}
+                                  size={12}
+                                  className={active ? "text-[#2563EB]" : "text-[#5B6B82]"}
                                 />
                                 {option.label}
                               </button>
@@ -290,7 +290,7 @@ export function BulkAttendance({
                     </div>
 
                     <label className="block">
-                      <span className="mb-1.5 block text-[7px] font-semibold uppercase tracking-[0.15em] text-faint">
+                      <span className="mb-1.5 block text-[11px] font-semibold text-[#5B6B82]">
                         Nota del día
                       </span>
                       <input
@@ -309,7 +309,7 @@ export function BulkAttendance({
 
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-slate-300">
+                        <span className="text-[12px] font-semibold text-[#0F172A]">
                           Presentes ({selectedIds.length}/{students.length})
                         </span>
                         <div className="flex items-center gap-1">
@@ -320,15 +320,15 @@ export function BulkAttendance({
                                 new Set(students.map((student) => student.id)),
                               )
                             }
-                            className="rounded-full px-2 py-1 text-[10px] font-semibold text-sky-300 hover:text-sky-200"
+                            className="rounded-full px-2 py-1 text-[11px] font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
                           >
                             Marcar todos
                           </button>
-                          <span className="text-white/20">·</span>
+                          <span className="text-[#CBD5E1]">·</span>
                           <button
                             type="button"
                             onClick={() => setSelected(new Set())}
-                            className="rounded-full px-2 py-1 text-[10px] font-semibold text-slate-400 hover:text-slate-200"
+                            className="rounded-full px-2 py-1 text-[11px] font-semibold text-[#5B6B82] hover:text-[#0F172A]"
                           >
                             Desmarcar
                           </button>
@@ -344,8 +344,8 @@ export function BulkAttendance({
                               className={cn(
                                 "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 transition-colors",
                                 checked
-                                  ? "border-sky-400/30 bg-sky-400/[0.08]"
-                                  : "border-white/[0.07] bg-white/[0.02]",
+                                  ? "border-[#2563EB] bg-[#EAF1FF]"
+                                  : "border-[#E2E8F0] bg-[#F5F7FC]",
                               )}
                             >
                               <input
@@ -360,17 +360,17 @@ export function BulkAttendance({
                                 className={cn(
                                   "grid h-6 w-6 flex-none place-items-center rounded-full border transition-all",
                                   checked
-                                    ? "border-sky-400/60 bg-sky-400/25 text-white shadow-[0_0_12px_rgba(56,189,248,0.35)]"
-                                    : "border-white/20 bg-black/30 text-transparent",
+                                    ? "border-[#2563EB] bg-[#2563EB] text-white"
+                                    : "border-[#CBD5E1] bg-white text-transparent",
                                 )}
                               >
                                 <Check size={13} strokeWidth={3} />
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[13px] font-semibold text-white">
+                                <span className="block truncate text-[13px] font-semibold text-[#0F172A]">
                                   {student.name}
                                 </span>
-                                <span className="block text-[10px] uppercase tracking-[0.1em] text-slate-400">
+                                <span className="block text-[11px] font-medium text-[#5B6B82]">
                                   Nivel {student.currentLevel}
                                 </span>
                               </span>
@@ -383,23 +383,23 @@ export function BulkAttendance({
                     {result && (
                       <p
                         className={cn(
-                          "flex items-start gap-1.5 rounded-[11px] border px-2.5 py-2 text-[8.5px] leading-snug",
+                          "flex items-start gap-1.5 rounded-2xl border px-3 py-2 text-[12px] leading-snug",
                           result.tone === "success"
-                            ? "border-emerald-300/15 bg-emerald-300/[0.04] text-emerald-200/90"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                             : result.tone === "warning"
-                              ? "border-ember/15 bg-ember/[0.04] text-ember/90"
-                              : "border-red-400/15 bg-red-400/[0.04] text-red-300/90",
+                              ? "border-amber-200 bg-amber-50 text-amber-800"
+                              : "border-red-200 bg-red-50 text-red-700",
                         )}
                       >
                         {result.tone === "success" ? (
-                          <Sparkles size={11} className="mt-0.5 flex-none" />
+                          <Sparkles size={13} className="mt-0.5 flex-none" />
                         ) : null}
                         {result.message}
                       </p>
                     )}
                   </div>
 
-                  <footer className="border-t border-white/[0.07] px-5 py-4">
+                  <footer className="border-t border-[#E2E8F0] px-5 py-4">
                     <button
                       type="button"
                       onClick={() => void save()}

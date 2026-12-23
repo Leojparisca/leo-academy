@@ -73,7 +73,7 @@ const STEPS: TourStep[] = [
             <span className="grid h-6 w-6 flex-none place-items-center rounded-[8px] bg-cyan-300/[0.07] text-glow">
               <step.icon size={12} />
             </span>
-            <span className="text-[8.5px] font-semibold text-ivory/85">
+            <span className="text-[11px] font-semibold text-[#0F172A]">
               {index + 1}. {step.label}
             </span>
           </div>
@@ -91,11 +91,11 @@ const STEPS: TourStep[] = [
         <span className="neu-button grid h-9 w-9 place-items-center rounded-[10px] text-glow">
           <ArrowLeft size={14} />
         </span>
-        <div className="flex min-w-0 flex-1 gap-[2px] rounded-[8px] border border-black/60 bg-[#02060c] p-[3px]">
+        <div className="flex min-w-0 flex-1 gap-[2px] rounded-xl border border-[#E2E8F0] bg-[#E2E8F0] p-[3px]">
           {[0, 1, 2, 3, 4].map((key) => (
             <span
               key={key}
-              className="h-10 flex-1 rounded-b-[4px] border border-[#08121f]/80 bg-[linear-gradient(180deg,#fdfefe,#c6d5e6)]"
+              className="h-10 flex-1 rounded-b-[6px] border border-[#E2E8F0] bg-[#F5F7FC]"
             />
           ))}
         </div>
@@ -124,7 +124,7 @@ const STEPS: TourStep[] = [
             strokeWidth={1}
           />
         ))}
-        <span className="ml-1 rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.1em] text-glow">
+        <span className="ml-1 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
           +XP
         </span>
       </div>
@@ -205,7 +205,7 @@ export function StudentTour() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[130] flex items-end justify-center bg-[#02050b]/85 p-0 backdrop-blur-md sm:items-center sm:p-5"
+          className="fixed inset-0 z-[130] flex items-end justify-center bg-[#0F172A]/40 p-0 backdrop-blur-sm sm:items-center sm:p-5"
           role="presentation"
         >
           <motion.div
@@ -216,16 +216,12 @@ export function StudentTour() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="student-tour-title"
-            className="neu-card relative flex max-h-[92dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px]"
+            className="relative flex max-h-[92dvh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] border border-[#E2E8F0] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.12)] sm:rounded-[28px]"
           >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-royal/15 blur-3xl"
-            />
             <header className="relative flex items-center justify-between gap-3 px-4 pb-1 pt-4">
               <div className="flex items-center gap-1.5">
-                <span className="status-dot text-glow" />
-                <span className="text-[6.5px] font-semibold uppercase tracking-[0.2em] text-glow/85">
+                <span className="status-dot text-[#2563EB]" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2563EB]">
                   {current.eyebrow}
                 </span>
               </div>
@@ -233,9 +229,9 @@ export function StudentTour() {
                 type="button"
                 onClick={close}
                 aria-label="Saltar el tour"
-                className="grid h-7 w-7 place-items-center rounded-lg text-faint transition-colors hover:bg-white/5 hover:text-ivory"
+                className="grid h-8 w-8 place-items-center rounded-full text-[#5B6B82] transition-colors hover:bg-[#F5F7FC] hover:text-[#0F172A]"
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             </header>
 
@@ -248,16 +244,16 @@ export function StudentTour() {
                   exit={{ opacity: 0, x: -14 }}
                   transition={{ duration: 0.22 }}
                 >
-                  <span className="grid h-11 w-11 place-items-center rounded-[13px] border border-cyan-300/20 bg-cyan-300/[0.06] text-glow shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-[#DBEAFE] bg-[#EAF1FF] text-[#2563EB]">
                     <current.icon size={20} />
                   </span>
                   <h2
                     id="student-tour-title"
-                    className="mt-3 font-display text-[27px] leading-[1.02] tracking-[-0.02em] text-ivory"
+                    className="mt-3 font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]"
                   >
                     {current.title}
                   </h2>
-                  <p className="mt-2.5 text-[10.5px] leading-[1.65] text-muted">
+                  <p className="mt-2.5 text-[13px] leading-relaxed text-[#5B6B82]">
                     {current.body}
                   </p>
 

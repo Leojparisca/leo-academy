@@ -907,7 +907,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
             </div>
           </div>
         </div>
-        <div className="border-t border-white/[0.055] px-4 py-3">
+        <div className="border-t border-[#E2E8F0] px-4 py-3">
           <div className="flex items-center justify-between">
             <span className="text-[7px] font-semibold uppercase tracking-[0.16em] text-faint">
               Trabajando
@@ -927,7 +927,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
                   className={cn(
                     "rounded-[10px] border px-2 py-1.5 text-[7.5px] font-semibold uppercase tracking-[0.1em] transition-all duration-300",
                     isActive
-                      ? "border-white/10 bg-white/[0.055] text-ivory"
+                      ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
                       : "border-transparent text-faint hover:bg-white/[0.025]",
                   )}
                   style={

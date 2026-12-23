@@ -164,7 +164,7 @@ export function BackupPanel() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-white/[0.055] border-y border-white/[0.055]">
+        <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] border-y border-[#E2E8F0]">
           {[
             {
               icon: Database,

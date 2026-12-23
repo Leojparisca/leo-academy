@@ -189,7 +189,7 @@ export function RhythmStudio({ active = true }: { active?: boolean }) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded-full border border-white/[0.06] bg-black/25 p-1">
+            <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F5F7FC] p-1">
               {METERS.map((meter) => (
                 <button
                   key={meter}
@@ -275,7 +275,7 @@ export function RhythmStudio({ active = true }: { active?: boolean }) {
                 "group relative flex min-h-[64px] flex-col items-start justify-between rounded-[16px] border border-white/[0.055] px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.985]",
                 flash === pad.id
                   ? "border-cyan-300/35 bg-cyan-300/[0.09] shadow-[inset_0_0_18px_rgba(56,189,248,0.16),0_0_22px_rgba(56,189,248,0.14)]"
-                  : "bg-[linear-gradient(160deg,#0e2037,#081322)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_5px_12px_rgba(2,6,12,0.6)] hover:border-white/10",
+                  : "bg-[#F5F7FC] border-[#E2E8F0] hover:border-[#CBD5E1]",
               )}
             >
               <span className="flex w-full items-center justify-between">

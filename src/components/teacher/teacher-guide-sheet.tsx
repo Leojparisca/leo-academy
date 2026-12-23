@@ -126,14 +126,14 @@ export function TeacherGuideSheet({
               <BookOpenCheck size={17} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="eyebrow text-[6.5px]">Guía Docente de Leo</p>
+              <p className="eyebrow text-[11px]">Guía Docente de Leo</p>
               <h2
                 id="guia-docente-titulo"
                 className="mt-1 font-display text-[19px] leading-[1.05] tracking-[-0.01em] text-ivory"
               >
                 {node.title}
               </h2>
-              <p className="mt-1 text-[7.5px] font-semibold uppercase tracking-[0.12em] text-faint">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">
                 {branch.label} · Nivel {node.level}
               </p>
             </div>

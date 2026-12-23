@@ -464,7 +464,7 @@ export function ChordArchitect({
                 transition={{ type: "spring", stiffness: 320, damping: 22 }}
                 className="pointer-events-none absolute inset-0 z-30 grid place-items-center px-4"
               >
-                <span className="relative overflow-hidden rounded-[18px] border border-[#F5C15A]/45 bg-[#0A0F18]/95 px-6 py-3.5 text-center shadow-[0_0_54px_rgba(245,193,90,0.35)] backdrop-blur">
+                <span className="relative overflow-hidden rounded-2xl border border-[#DBEAFE] bg-[#EAF1FF] px-6 py-3.5 text-center shadow-[0_10px_30px_rgba(15,23,42,0.08)]">
                   <span
                     aria-hidden
                     className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,231,168,0.22)_45%,transparent_70%)]"

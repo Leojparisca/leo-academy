@@ -61,7 +61,7 @@ function ScoreRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-[48px] flex-none text-[6.5px] font-semibold uppercase tracking-[0.1em] text-faint">
+      <span className="w-[48px] flex-none text-[11px] font-semibold text-[#5B6B82]">
         {label}
       </span>
       <span className="relative h-[4px] flex-1 overflow-hidden rounded-full bg-white/[0.06]">
@@ -182,7 +182,7 @@ export function LiveClassroomCard({
         <button
           type="button"
           onClick={() => onGrade(student)}
-          className="neu-button h-8 min-h-0 flex-none rounded-[10px] px-2.5 text-[7.5px]"
+          className="neu-button h-8 min-h-0 flex-none rounded-full px-3 text-[11px]"
         >
           <Gauge size={11} />
           Evaluar

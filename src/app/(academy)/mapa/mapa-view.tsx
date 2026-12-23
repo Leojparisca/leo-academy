@@ -1,8 +1,10 @@
 "use client";
 
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, LogOut } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { logoutStudentAction } from "@/server/actions/student-auth";
 import { useAcademy } from "@/components/providers/academy-provider";
 import { CurriculumMap } from "@/components/curriculum/curriculum-map";
 import { LessonRunner } from "@/components/curriculum/lesson-runner";
@@ -28,7 +30,9 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
     pendingSync,
     hydrated,
   } = useAcademy();
+  const router = useRouter();
   const [heroNode, setHeroNode] = useState<CurriculumNode | null>(null);
+  const [switching, setSwitching] = useState(false);
 
   const completedIds = useMemo(
     () => new Set(curriculum.map((row) => row.nodeId)),
@@ -75,7 +79,9 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
     if (weeklyMinutes > 0) active.add(todayIndex);
     const streak = Math.min(6, activeStudent?.streakDays ?? 0);
     for (let step = 1; step <= streak; step += 1) {
-      active.add((todayIndex - step + 7) % 7);
+      const dayIdx = todayIndex - step;
+      if (dayIdx < 0) break;
+      active.add(dayIdx);
     }
     return DAY_NAMES.map((label, index) => {
       const date = new Date(today);
@@ -142,13 +148,31 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
           </p>
         </div>
 
-        <Link
-          href="/profesor"
-          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold text-[#5B6B82] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-colors hover:text-[#0F172A]"
-        >
-          <GraduationCap size={14} className="text-[#2563EB]" />
-          Profe
-        </Link>
+        <div className="flex flex-none items-center gap-1.5">
+          <button
+            type="button"
+            disabled={switching}
+            onClick={async () => {
+              if (switching) return;
+              setSwitching(true);
+              await logoutStudentAction();
+              router.refresh();
+            }}
+            aria-label="Cambiar de alumno"
+            title="Cambiar de alumno"
+            className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 text-[12px] font-semibold text-[#5B6B82] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-colors hover:text-[#0F172A] disabled:opacity-50"
+          >
+            <LogOut size={13} />
+            <span className="hidden min-[380px]:inline">Salir</span>
+          </button>
+          <Link
+            href="/profesor"
+            className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold text-[#5B6B82] shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-colors hover:text-[#0F172A]"
+          >
+            <GraduationCap size={14} className="text-[#2563EB]" />
+            Profe
+          </Link>
+        </div>
       </header>
 
       {/* 7-day Streak Strip */}
