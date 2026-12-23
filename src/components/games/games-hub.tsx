@@ -4,20 +4,17 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronRight,
   Flame,
-  Sparkles,
+  Play,
   Trophy,
   Users,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { EcoMagico } from "@/components/games/eco-magico";
 import { GroupClass } from "@/components/games/group-class";
 import { PulsoNeon } from "@/components/games/pulso-neon";
 import { TeclasFuego } from "@/components/games/teclas-fuego";
-import { VibraBlitz } from "@/components/games/vibra-blitz";
 import { useAcademy } from "@/components/providers/academy-provider";
 import {
   countTotalCrowns,
@@ -33,57 +30,40 @@ import {
 } from "@/lib/game-records";
 import { cn } from "@/lib/utils";
 
-type GameId = "teclas" | "eco" | "pulso" | "vibra";
+type GameId = "teclas" | "pulso";
 
 const GAMES: Array<{
   id: GameId;
   recordId: ArcadeGameKey;
   title: string;
-  subtitle: string;
-  badge: string;
-  accent: string;
-  iconBg: string;
+  tagline: string;
+  features: string;
+  gradient: string;
+  glow: string;
+  pillBg: string;
   icon: LucideIcon;
 }> = [
   {
     id: "teclas",
     recordId: "teclas-fuego",
     title: "Teclas de Fuego",
-    subtitle: "Toca las fichas que caen y desbloquea canciones con coronas",
-    badge: "Piano Tiles",
-    accent: "from-[#EFF6FF] to-white border-[#BFDBFE]",
-    iconBg: "bg-[#2563EB] text-white",
+    tagline: "Piano + banda en vivo reactiva a tu racha",
+    features: "7 pistas · Overdrive · Precisión en vivo",
+    gradient: "from-[#0B1224] via-[#101D3D] to-[#1D4ED8]",
+    glow: "shadow-[0_18px_42px_rgba(37,99,235,0.28)]",
+    pillBg: "bg-sky-400/20 text-sky-200 border-sky-400/30",
     icon: Flame,
-  },
-  {
-    id: "eco",
-    recordId: "eco-magico",
-    title: "Eco Mágico",
-    subtitle: "Repite la secuencia de luces y sonidos cada vez más larga",
-    badge: "Memoria",
-    accent: "from-[#ECFDF5] to-white border-[#A7F3D0]",
-    iconBg: "bg-[#10B981] text-white",
-    icon: Sparkles,
   },
   {
     id: "pulso",
     recordId: "pulso-neon",
     title: "Pulso Neón",
-    subtitle: "Un solo toque justo cuando la luz cruza el aro",
-    badge: "Reflejos",
-    accent: "from-[#FFFBEB] to-white border-[#FDE68A]",
-    iconBg: "bg-[#F59E0B] text-white",
+    tagline: "Enciende batería, bajo y acordes con tu ritmo",
+    features: "4 géneros · Capas dinámicas · 1 toque",
+    gradient: "from-[#120B24] via-[#26124A] to-[#C2410C]",
+    glow: "shadow-[0_18px_42px_rgba(234,88,12,0.24)]",
+    pillBg: "bg-amber-400/20 text-amber-200 border-amber-400/30",
     icon: Zap,
-  },
-  {
-    id: "vibra",
-    recordId: "vibra-blitz",
-    title: "Vibra Blitz 30s",
-    subtitle: "¿Suena alegre, triste o suspenso? Contrarreloj frenético",
-    badge: "30 seg",
-    accent: "from-[#FDF2F8] to-white border-[#FBCFE8]",
-    iconBg: "bg-[#EC4899] text-white",
-    icon: Trophy,
   },
 ];
 
@@ -112,9 +92,7 @@ export function GamesHub() {
   useEffect(() => {
     const open = new URLSearchParams(window.location.search).get("open");
     if (open === "teclas" || open === "cascada") setActiveView("teclas");
-    else if (open === "eco" || open === "melodia") setActiveView("eco");
     else if (open === "pulso" || open === "ritmo") setActiveView("pulso");
-    else if (open === "vibra" || open === "armonia") setActiveView("vibra");
     else if (open === "group") setActiveView("group");
   }, []);
 
@@ -126,15 +104,15 @@ export function GamesHub() {
   if (activeView !== null) {
     const current = GAMES.find((g) => g.id === activeView);
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setActiveView(null)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] shadow-sm transition-colors hover:bg-[#F5F7FC]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#0F172A] shadow-sm transition-colors hover:bg-[#F5F7FC]"
           >
-            <ArrowLeft size={15} />
-            Juegos
+            <ArrowLeft size={14} />
+            Arcade
           </button>
           {current && (
             <span className="font-display text-[15px] font-bold text-[#0F172A]">
@@ -145,15 +123,13 @@ export function GamesHub() {
 
         <motion.div
           key={activeView}
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.18 }}
         >
           {activeView === "group" && <GroupClass />}
           {activeView === "teclas" && <TeclasFuego />}
-          {activeView === "eco" && <EcoMagico />}
           {activeView === "pulso" && <PulsoNeon />}
-          {activeView === "vibra" && <VibraBlitz />}
         </motion.div>
       </div>
     );
@@ -164,14 +140,14 @@ export function GamesHub() {
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A]">
-            Arcade Musical
+            Arcade Live
           </h1>
           <p className="mt-0.5 text-[13px] text-[#5B6B82]">
-            Cero teoría. Gana coronas y desbloquea canciones.
+            Controla la banda en vivo. Gana coronas y desbloquea pistas.
           </p>
         </div>
         <span className="flex-none rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] font-bold text-amber-800">
-          👑 {totalCrowns}/16
+          👑 {totalCrowns}/8
         </span>
       </header>
 
@@ -190,7 +166,7 @@ export function GamesHub() {
         </div>
 
         <div className="mt-2.5 flex items-center justify-between gap-3">
-          <p className="font-display text-[16px] font-bold leading-snug">
+          <p className="font-display text-[15px] font-bold leading-snug">
             {daily.title}
           </p>
           {dailyStatus.doneToday ? (
@@ -201,16 +177,17 @@ export function GamesHub() {
           ) : (
             <button
               type="button"
-              onClick={() => openView(daily.openTab)}
+              onClick={() => openView(daily.openTab === "pulso" ? "pulso" : "teclas")}
               className="flex-none rounded-full bg-white px-4 py-2 text-[12px] font-extrabold text-[#0B0F19] transition-transform active:scale-95"
             >
-              Aceptar
+              Jugar reto
             </button>
           )}
         </div>
       </section>
 
-      <section aria-label="Elige un juego" className="space-y-3">
+      {/* 2 Flagship Pro Cards */}
+      <section aria-label="Juegos principales" className="space-y-3.5">
         {GAMES.map((game) => {
           const Icon = game.icon;
           const rec = records[game.recordId];
@@ -221,55 +198,58 @@ export function GamesHub() {
               type="button"
               onClick={() => openView(game.id)}
               className={cn(
-                "flex w-full items-center gap-3.5 rounded-3xl border bg-gradient-to-r p-4 text-left shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition-all active:scale-[0.985]",
-                game.accent,
+                "group relative flex w-full flex-col overflow-hidden rounded-[28px] bg-gradient-to-br p-5 text-left text-white transition-transform active:scale-[0.985]",
+                game.gradient,
+                game.glow,
               )}
             >
-              <span
-                className={cn(
-                  "grid h-12 w-12 flex-none place-items-center rounded-2xl shadow-sm",
-                  game.iconBg,
-                )}
-              >
-                <Icon size={22} />
-              </span>
+              <div className="flex items-start justify-between gap-3">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider",
+                    game.pillBg,
+                  )}
+                >
+                  <Icon size={12} />
+                  {game.features}
+                </span>
 
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="truncate font-display text-[16px] font-bold text-[#0F172A]">
-                    {game.title}
-                  </span>
-                  <span className="flex-none rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#5B6B82] shadow-sm">
-                    {game.badge}
-                  </span>
+                <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-white text-[#0B0F19] shadow-lg transition-transform group-hover:scale-105">
+                  <Play size={16} fill="currentColor" className="ml-0.5" />
                 </span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-[#5B6B82]">
-                  {game.subtitle}
-                </span>
-                {rec && crown && (
-                  <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
-                        crown.current.badgeClass,
-                      )}
-                    >
+              </div>
+
+              <h2 className="mt-4 font-display text-[24px] font-bold leading-none tracking-[-0.02em]">
+                {game.title}
+              </h2>
+              <p className="mt-1.5 text-[13px] text-white/75">{game.tagline}</p>
+
+              <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
+                {rec && crown ? (
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
                       {crown.current.emoji} {crown.current.label}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
-                      <Trophy size={11} className="text-amber-500" />
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold text-amber-300">
+                      <Trophy size={12} />
                       {rec.score} pts
                     </span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-semibold text-white/60">
+                    Sin récord todavía · Toca para estrenar
                   </span>
                 )}
-              </span>
-
-              <ChevronRight size={18} className="flex-none text-[#94A3B8]" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+                  Entrar →
+                </span>
+              </div>
             </button>
           );
         })}
       </section>
 
+      {/* Group Class Card */}
       <section className="rounded-3xl border border-[#DBEAFE] bg-gradient-to-b from-[#EAF1FF] to-[#FFFFFF] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 flex-none place-items-center rounded-2xl bg-white text-[#2563EB] shadow-sm">

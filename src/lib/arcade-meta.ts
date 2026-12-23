@@ -88,12 +88,7 @@ export function crownInfoForScore(gameId: ArcadeGameKey, score: number) {
 
 export function countTotalCrowns(studentId: string | undefined | null): number {
   if (!studentId) return 0;
-  const keys: ArcadeGameKey[] = [
-    "teclas-fuego",
-    "eco-magico",
-    "pulso-neon",
-    "vibra-blitz",
-  ];
+  const keys: ArcadeGameKey[] = ["teclas-fuego", "pulso-neon"];
   let total = 0;
   for (const key of keys) {
     const rec = readBestRecord(studentId, key);
@@ -141,29 +136,15 @@ const DAILY_POOL: Omit<DailyChallenge, "id">[] = [
   {
     gameId: "teclas-fuego",
     openTab: "teclas",
-    title: "Consigue 350 pts en Teclas de Fuego",
-    targetScore: 350,
-    xpBonus: 80,
-  },
-  {
-    gameId: "eco-magico",
-    openTab: "eco",
-    title: "Consigue 200 pts en Eco Mágico",
-    targetScore: 200,
+    title: "Consigue 400 pts en Teclas de Fuego",
+    targetScore: 400,
     xpBonus: 80,
   },
   {
     gameId: "pulso-neon",
     openTab: "pulso",
-    title: "Consigue 320 pts en Pulso Neón",
-    targetScore: 320,
-    xpBonus: 80,
-  },
-  {
-    gameId: "vibra-blitz",
-    openTab: "vibra",
-    title: "Consigue 240 pts en Vibra Blitz 30s",
-    targetScore: 240,
+    title: "Consigue 360 pts en Pulso Neón",
+    targetScore: 360,
     xpBonus: 80,
   },
 ];
