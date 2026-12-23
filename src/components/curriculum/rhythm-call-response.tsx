@@ -19,8 +19,10 @@ const BARS = 4;
  * Asymmetric window: the residual bias after calibration is still late on
  * mobile and Bluetooth, so the late side keeps more margin than the early one.
  */
-const EARLY_WINDOW = 0.11;
-const LATE_WINDOW = 0.19;
+const EARLY_WINDOW = 0.16;
+const LATE_WINDOW = 0.24;
+/** Open tap capture slightly before beat 1 so early anticipation is never dropped. */
+const PLAY_PRE_ROLL = 0.22;
 
 type Phase = "idle" | "countin" | "listen" | "play";
 type ExpectedHit = { time: number; judged: boolean };
@@ -74,6 +76,34 @@ export function RhythmCallResponse({
         ] as RhythmDrill["hits"]);
   }, [drill.hits]);
 
+  // Deduplicate simultaneous hits (same `at`) for single-pad tapping while
+  // keeping every voice in `barHits` for audio playback.
+  const uniqueHitTimes = useMemo(() => {
+    const times: number[] = [];
+    for (const hit of barHits) {
+      if (times.length === 0 || Math.abs(hit.at - times[times.length - 1]) > 0.02) {
+        times.push(hit.at);
+      }
+    }
+    return times;
+  }, [barHits]);
+
+  const minHitGapSeconds = useMemo(() => {
+    if (uniqueHitTimes.length < 2) return spb;
+    let minGap = 4;
+    for (let i = 1; i < uniqueHitTimes.length; i += 1) {
+      minGap = Math.min(minGap, uniqueHitTimes[i] - uniqueHitTimes[i - 1]);
+    }
+    return Math.max(0.18, minGap * spb);
+  }, [uniqueHitTimes, spb]);
+
+  const earlyWindow = Math.min(EARLY_WINDOW, minHitGapSeconds * 0.48);
+  const lateWindow = Math.min(LATE_WINDOW, minHitGapSeconds * 0.68);
+  const earlyWindowRef = useRef(earlyWindow);
+  earlyWindowRef.current = earlyWindow;
+  const lateWindowRef = useRef(lateWindow);
+  lateWindowRef.current = lateWindow;
+
   const [phase, setPhase] = useState<Phase>("idle");
   const [bar, setBar] = useState(0);
   const [lit, setLit] = useState<boolean[]>([false, false, false, false]);
@@ -83,13 +113,17 @@ export function RhythmCallResponse({
   const [tapFlash, setTapFlash] = useState(0);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [timingBias, setTimingBias] = useState<"early" | "center" | "late" | null>(null);
+  const [activeListenHit, setActiveListenHit] = useState<number>(-1);
+  const [hitStates, setHitStates] = useState<boolean[]>([]);
 
   const phaseRef = useRef<Phase>("idle");
+  const canTapRef = useRef(false);
   const timers = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
   const feedbackTimer = useRef<number | null>(null);
   const expectedRef = useRef<ExpectedHit[]>([]);
   const barDeltasRef = useRef<number[]>([]);
+  const rawDeltasRef = useRef<number[]>([]);
   const qualityRef = useRef(0);
   const accuraciesRef = useRef<number[]>([]);
   const missedBarsRef = useRef(0);
@@ -121,16 +155,18 @@ export function RhythmCallResponse({
 
   const finishBar = (index: number) => {
     if (completedRef.current) return;
+    canTapRef.current = false;
 
     // Silent auto-compensation: if the student tapped steadily with a
-    // consistent +50ms..+220ms delay, adjust the session offset for the next bar.
-    const deltas = barDeltasRef.current;
+    // consistent +50ms..+320ms delay (common on mobile/Bluetooth), adjust the
+    // session offset for the next bar even if taps missed the strict window.
+    const deltas = barDeltasRef.current.length >= 2 ? barDeltasRef.current : rawDeltasRef.current;
     if (deltas.length >= 2) {
       const mean = deltas.reduce((sum, d) => sum + d, 0) / deltas.length;
       const variance =
         deltas.reduce((sum, d) => sum + (d - mean) ** 2, 0) / deltas.length;
       const stdDev = Math.sqrt(variance);
-      if (stdDev <= 0.065 && mean >= 0.05 && mean <= 0.22) {
+      if (stdDev <= 0.075 && mean >= 0.05 && mean <= 0.32) {
         const nextOffset = compensationRef.current.seconds + mean;
         compensationRef.current = {
           seconds: nextOffset,
@@ -168,7 +204,7 @@ export function RhythmCallResponse({
     const total = Math.max(1, expected.length);
     const judged = expected.filter((hit) => hit.judged).length;
     const barAccuracy = Math.round(qualityRef.current / total);
-    const achieved = judged >= Math.ceil(total * 0.75) && barAccuracy >= 70;
+    const achieved = judged >= Math.ceil(total * 0.7) && barAccuracy >= 62;
 
     if (!achieved) {
       missedBarsRef.current += 1;
@@ -215,9 +251,14 @@ export function RhythmCallResponse({
   const runBar = (index: number) => {
     clearTimers();
     barDeltasRef.current = [];
+    rawDeltasRef.current = [];
+    canTapRef.current = false;
     setBar(index);
     setCountdown(null);
     setFeedback(null);
+    setTimingBias(null);
+    setActiveListenHit(-1);
+    setHitStates(uniqueHitTimes.map(() => false));
     setPhase("countin");
     phaseRef.current = "countin";
 
@@ -241,6 +282,7 @@ export function RhythmCallResponse({
       });
       audioRef.current.playPercussion("click", {
         when: turnStart + count * spb,
+        accent: count === 0,
       });
     }
     barHits.forEach((hit) => {
@@ -250,8 +292,8 @@ export function RhythmCallResponse({
       );
     });
 
-    expectedRef.current = barHits.map((hit) => ({
-      time: turnStart + hit.at * spb,
+    expectedRef.current = uniqueHitTimes.map((hitAt) => ({
+      time: turnStart + hitAt * spb,
       judged: false,
     }));
     qualityRef.current = 0;
@@ -259,13 +301,18 @@ export function RhythmCallResponse({
     // Sync visual pulse lights directly to `audio.now() - startAt` via rAF.
     let lastPhase: Phase = "countin";
     let lastBeat = -1;
+    let lastListenHit = -1;
     let playedBacking = false;
     const tickVisuals = () => {
       const elapsed = audioRef.current.now() - startAt;
-      if (elapsed >= 12 * spb) {
+      if (elapsed >= 12 * spb + 0.36) {
+        canTapRef.current = false;
         rafRef.current = null;
         return;
       }
+      // Unlock tap capture PLAY_PRE_ROLL seconds before beat 1 so anticipating
+      // beat 1 (or React render lag) never drops the first hit.
+      canTapRef.current = elapsed >= 8 * spb - PLAY_PRE_ROLL;
       if (elapsed >= 0) {
         const nextPhase: Phase =
           elapsed < 4 * spb
@@ -283,6 +330,21 @@ export function RhythmCallResponse({
           3,
           Math.max(0, Math.floor((elapsed - phaseOffset) / spb)),
         );
+
+        if (nextPhase === "listen") {
+          const listenBeat = (elapsed - 4 * spb) / spb;
+          let currentHit = -1;
+          for (let i = 0; i < uniqueHitTimes.length; i += 1) {
+            if (listenBeat >= uniqueHitTimes[i] - 0.04) currentHit = i;
+          }
+          if (currentHit !== lastListenHit) {
+            lastListenHit = currentHit;
+            setActiveListenHit(currentHit);
+          }
+        } else if (lastListenHit !== -1) {
+          lastListenHit = -1;
+          setActiveListenHit(-1);
+        }
 
         if (nextPhase !== lastPhase) {
           lastPhase = nextPhase;
@@ -309,7 +371,7 @@ export function RhythmCallResponse({
   };
 
   const tap = () => {
-    if (phaseRef.current !== "play" || completedRef.current) return;
+    if (!canTapRef.current || completedRef.current) return;
     audioRef.current.unlock();
     audioRef.current.playPercussion("woodblock");
     setTapFlash((value) => value + 1);
@@ -324,37 +386,58 @@ export function RhythmCallResponse({
     // offset already contains the route latency; the browser's declared value
     // is only used when this device was never calibrated.
     const adjusted = now - compensationRef.current.seconds;
+    const earlyWin = earlyWindowRef.current;
+    const lateWin = lateWindowRef.current;
     let best: ExpectedHit | null = null;
+    let bestIndex = -1;
     let bestDelta = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
-    for (const hit of expectedRef.current) {
+    let nearestRawDelta: number | null = null;
+    let nearestRawDistance = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < expectedRef.current.length; i += 1) {
+      const hit = expectedRef.current[i];
       if (hit.judged) continue;
       const delta = adjusted - hit.time;
-      if (delta < -EARLY_WINDOW || delta > LATE_WINDOW) continue;
       const distance = Math.abs(delta);
+      if (delta >= -earlyWin && delta <= 0.38 && distance < nearestRawDistance) {
+        nearestRawDelta = delta;
+        nearestRawDistance = distance;
+      }
+      if (delta < -earlyWin || delta > lateWin) continue;
       if (distance < bestDistance) {
         best = hit;
+        bestIndex = i;
         bestDelta = delta;
         bestDistance = distance;
       }
     }
 
-    if (!best) return;
+    if (!best) {
+      if (nearestRawDelta !== null) rawDeltasRef.current.push(nearestRawDelta);
+      return;
+    }
     best.judged = true;
+    if (bestIndex >= 0) {
+      setHitStates((prev) => {
+        const next = [...prev];
+        next[bestIndex] = true;
+        return next;
+      });
+    }
     barDeltasRef.current.push(bestDelta);
-    const window = bestDelta < 0 ? EARLY_WINDOW : LATE_WINDOW;
+    const window = bestDelta < 0 ? earlyWin : lateWin;
     qualityRef.current += 100 - Math.min(1, bestDistance / window) * 30;
 
     setTimingBias(
-      bestDistance < 0.055 ? "center" : bestDelta < 0 ? "early" : "late",
+      bestDistance < 0.07 ? "center" : bestDelta < 0 ? "early" : "late",
     );
     showFeedback(
-      bestDistance < 0.055
+      bestDistance < 0.07
         ? "¡En el pulso!"
         : bestDelta < 0
           ? "Un poco temprano"
           : "Un poco tarde",
-      bestDistance < 0.1 ? "ok" : "soft",
+      bestDistance < 0.13 ? "ok" : "soft",
     );
   };
 
@@ -479,7 +562,7 @@ export function RhythmCallResponse({
       </div>
 
       {/* Clear 4-beat indicator 1 · 2 · 3 · 4 */}
-      <div className="flex items-center justify-center gap-4 py-4">
+      <div className="flex items-center justify-center gap-4 pt-3 pb-1">
         {[1, 2, 3, 4].map((num, index) => {
           const activeBeat = phase !== "idle" && beat === index;
           return (
@@ -502,7 +585,33 @@ export function RhythmCallResponse({
         })}
       </div>
 
-      {/* Large tactile pad using onPointerDown (never onClick) */}
+      {/* Pattern hit guide: shows every expected hit (e.g. 8 eighth notes in Level 2) */}
+      <div
+        className="flex flex-wrap items-center justify-center gap-2 pb-2"
+        aria-label={`Patrón de ${uniqueHitTimes.length} golpes`}
+      >
+        {uniqueHitTimes.map((hitAt, index) => {
+          const isDownbeat = Math.abs(hitAt - Math.round(hitAt)) < 0.05;
+          const isLitListen = listening && activeListenHit >= index;
+          const isHitPlay = yourTurn && hitStates[index];
+          return (
+            <span
+              key={`${hitAt}-${index}`}
+              className={cn(
+                "rounded-full transition-all duration-100",
+                isDownbeat ? "h-3.5 w-3.5" : "h-2.5 w-2.5",
+                isHitPlay
+                  ? "scale-110 bg-[#10B981]"
+                  : isLitListen
+                    ? "scale-110 bg-[#2563EB]"
+                    : "bg-[#CBD5E1]",
+              )}
+            />
+          );
+        })}
+      </div>
+
+      {/* Large tactile pad using onPointerDown (never disabled during pre-roll so beat 1 is never dropped) */}
       {phase === "idle" ? (
         <button
           type="button"
@@ -523,7 +632,6 @@ export function RhythmCallResponse({
             event.preventDefault();
             tap();
           }}
-          disabled={!yourTurn}
           aria-label="Tocar el ritmo"
           className={cn(
             "flex min-h-[168px] w-full touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border transition-all duration-150",
@@ -545,7 +653,11 @@ export function RhythmCallResponse({
             <Hand size={22} strokeWidth={1.7} />
           </motion.span>
           <span className="text-[16px] font-bold">
-            {yourTurn ? "Tu turno · Toca aquí" : "Escucha…"}
+            {yourTurn
+              ? uniqueHitTimes.length > 4
+                ? `Tu turno · ${uniqueHitTimes.length} golpes`
+                : "Tu turno · Toca aquí"
+              : "Escucha…"}
           </span>
         </button>
       )}

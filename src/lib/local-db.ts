@@ -37,7 +37,12 @@ import {
   canonicalClientId,
   type StudentProgressPackage,
 } from "@/lib/progress-package";
-import { type BranchId, type CurriculumNode } from "@/data/curriculum";
+import {
+  getCurriculumNode,
+  xpForNode,
+  type BranchId,
+  type CurriculumNode,
+} from "@/data/curriculum";
 import { uid } from "@/lib/utils";
 
 export type LocalLessonProgress = {
@@ -270,6 +275,8 @@ export async function queueMutation(
 export async function pendingMutationCount() {
   // Student-creation rows are teacher-only and are replayed by the dashboard;
   // they must not hold back the student's practice/backup merge.
+  // `synced` is not indexed on `curriculumProgress`, so filter in JS instead
+  // of `.where("synced")` (which throws Dexie SchemaError and aborts boot).
   const db = getLocalDb();
   const [queued, unsyncedCurriculum] = await Promise.all([
     db.offlineQueue
@@ -277,26 +284,32 @@ export async function pendingMutationCount() {
       .equals("pending")
       .and((entry) => entry.kind !== "student")
       .count(),
-    db.curriculumProgress.where("synced").equals(0).count(),
+    db.curriculumProgress.filter((row) => row.synced === 0).count(),
   ]);
   return queued + unsyncedCurriculum;
 }
 
-export async function readUnsyncedCurriculum(studentId: string) {
+export async function readUnsyncedCurriculum(studentId?: string) {
   const db = getLocalDb();
-  const rows = await db.curriculumProgress
-    .where("studentId")
-    .equals(studentId)
-    .and((row) => row.synced === 0)
-    .toArray();
-  return rows.map((row) => ({
-    nodeId: row.nodeId,
-    stars: row.stars,
-    accuracy: row.accuracy,
-    xp: 0,
-    clientId: `curr-${studentId}-${row.nodeId}`,
-    createdAt: row.updatedAt,
-  }));
+  const rows = studentId
+    ? await db.curriculumProgress
+        .where("studentId")
+        .equals(studentId)
+        .and((row) => row.synced === 0)
+        .toArray()
+    : await db.curriculumProgress.filter((row) => row.synced === 0).toArray();
+  return rows.map((row) => {
+    const node = getCurriculumNode(row.nodeId);
+    return {
+      studentId: row.studentId,
+      nodeId: row.nodeId,
+      stars: row.stars,
+      accuracy: row.accuracy,
+      xp: node ? xpForNode(node, row.stars) : 0,
+      clientId: `curr-${row.studentId}-${row.nodeId}`,
+      createdAt: row.updatedAt,
+    };
+  });
 }
 
 export async function markCurriculumSynced(

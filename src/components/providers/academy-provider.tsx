@@ -456,65 +456,79 @@ export function AcademyProvider({
       return;
     }
     try {
-      const queue = await readPracticeQueue();
-      if (!queue.length) {
+      const [queue, unsyncedCurriculum] = await Promise.all([
+        readPracticeQueue(),
+        readUnsyncedCurriculum(),
+      ]);
+      if (!queue.length && !unsyncedCurriculum.length) {
         setPendingSync(0);
         setSyncState(offlineRef.current ? "offline" : "idle");
         return;
       }
       setSyncState("syncing");
-      const result = await syncPracticeSessionsAction(
-        queue.map((entry) => entry.payload),
-      );
-      if (!result.ok) {
-        setSyncState("error");
-        return;
-      }
-      const rejected = new Set(result.data.rejectedClientIds);
-      for (const entry of queue) {
-        // A refused session is never deleted: it stays on the device as
-        // `failed` so the teacher can see it and no retry loop is created.
-        await markQueueEntry(
-          entry.id,
-          rejected.has(entry.payload.clientId) ? "failed" : "completed",
-        );
-      }
-      const remaining = await pendingMutationCount();
-      setPendingSync(remaining);
-      setSyncState("idle");
+      let rejectedCount = 0;
+      let syncedPractice = 0;
+      let syncedCurriculum = 0;
+      let hadError = false;
 
-      // Also replay any unsynced curriculum results for the active student.
-      if (activeStudent) {
-        const unsynced = await readUnsyncedCurriculum(activeStudent.id);
-        for (const item of unsynced) {
-          const res = await syncCurriculumResultAction({
-            clientId: item.clientId,
-            studentId: activeStudent.id,
-            nodeId: item.nodeId,
-            stars: item.stars,
-            accuracy: item.accuracy,
-            xp: item.xp,
-            createdAt: item.createdAt,
-          });
-          if (res.ok) {
-            await markCurriculumSynced(activeStudent.id, item.nodeId, item.clientId);
+      if (queue.length) {
+        const result = await syncPracticeSessionsAction(
+          queue.map((entry) => entry.payload),
+        );
+        if (!result.ok) {
+          hadError = true;
+        } else {
+          const rejected = new Set(result.data.rejectedClientIds);
+          rejectedCount = rejected.size;
+          syncedPractice = result.data.synced;
+          for (const entry of queue) {
+            // A refused session is never deleted: it stays on the device as
+            // `failed` so the teacher can see it and no retry loop is created.
+            await markQueueEntry(
+              entry.id,
+              rejected.has(entry.payload.clientId) ? "failed" : "completed",
+            );
           }
         }
-        setPendingSync(await pendingMutationCount());
       }
-      if (rejected.size > 0) {
+
+      // Replay any unsynced curriculum results even when practiceQueue is empty.
+      for (const item of unsyncedCurriculum) {
+        const res = await syncCurriculumResultAction({
+          clientId: item.clientId,
+          studentId: item.studentId,
+          nodeId: item.nodeId,
+          stars: item.stars,
+          accuracy: item.accuracy,
+          xp: item.xp,
+          createdAt: item.createdAt,
+        });
+        if (res.ok) {
+          await markCurriculumSynced(item.studentId, item.nodeId, item.clientId);
+          syncedCurriculum += 1;
+        } else {
+          hadError = true;
+        }
+      }
+
+      const remaining = await pendingMutationCount();
+      setPendingSync(remaining);
+      setSyncState(hadError && remaining > 0 ? "error" : "idle");
+
+      if (rejectedCount > 0) {
         notify(
-          `${rejected.size} ${
-            rejected.size === 1
+          `${rejectedCount} ${
+            rejectedCount === 1
               ? "sesión quedó en el teléfono"
               : "sesiones quedaron en el teléfono"
           }: la academia no reconoció al alumno o el nivel. No se borró nada.`,
           "warning",
         );
-      } else if (result.data.synced > 0) {
+      } else if (syncedPractice > 0 || syncedCurriculum > 0) {
+        const totalSynced = syncedPractice + syncedCurriculum;
         notify(
-          `${result.data.synced} ${
-            result.data.synced === 1 ? "sesión sincronizada" : "sesiones sincronizadas"
+          `${totalSynced} ${
+            totalSynced === 1 ? "avance sincronizado" : "avances sincronizados"
           } con la academia.`,
           "success",
         );
@@ -988,21 +1002,30 @@ export function AcademyProvider({
       await loadLocalSnapshot(activeStudent.id);
       sendLiveEvent(skill, accuracy, node.title, clientId);
 
+      let syncedNow = false;
       if (!offlineMode && navigator.onLine) {
-        const res = await syncCurriculumResultAction({
-          clientId,
-          studentId: activeStudent.id,
-          nodeId,
-          stars: saved.stars,
-          accuracy: saved.accuracy,
-          xp,
-          createdAt,
-        });
-        if (res.ok) {
-          await markCurriculumSynced(activeStudent.id, nodeId, clientId);
+        try {
+          const res = await syncCurriculumResultAction({
+            clientId,
+            studentId: activeStudent.id,
+            nodeId,
+            stars: saved.stars,
+            accuracy: saved.accuracy,
+            xp,
+            createdAt,
+          });
+          if (res.ok) {
+            await markCurriculumSynced(activeStudent.id, nodeId, clientId);
+            syncedNow = true;
+          }
+        } catch {
+          // Keep synced: 0 so flushQueue replays it on reconnect/visibility.
         }
       }
       setPendingSync(await pendingMutationCount());
+      if (!syncedNow && !offlineMode && navigator.onLine) {
+        setSyncState("error");
+      }
 
       // Finishing a lesson offline is the exact moment §7 asks to say out loud
       // that nothing was lost. The wording is fixed; do not paraphrase it.
