@@ -11,7 +11,7 @@ import {
   Waves,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CascadaZafiro } from "@/components/games/cascada-zafiro";
 import { ChordArchitect } from "@/components/games/chord-architect";
 import { GroovePadDual } from "@/components/games/groove-pad-dual";
@@ -54,6 +54,19 @@ const GAMES: Array<{
 
 export function GamesHub() {
   const [activeView, setActiveView] = useState<GameId | "group" | null>(null);
+
+  useEffect(() => {
+    const open = new URLSearchParams(window.location.search).get("open");
+    if (
+      open === "cascada" ||
+      open === "ritmo" ||
+      open === "melodia" ||
+      open === "armonia" ||
+      open === "group"
+    ) {
+      setActiveView(open);
+    }
+  }, []);
 
   const openView = (next: GameId | "group") => {
     setActiveView(next);

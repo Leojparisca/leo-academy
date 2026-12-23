@@ -38,6 +38,13 @@ import {
   type Student,
   type TeacherDashboardData,
 } from "@/lib/academy";
+import { CURRICULUM_TIERS, nodesForLevel } from "@/data/curriculum";
+import {
+  clearTeacherMission,
+  readTeacherMission,
+  saveTeacherMission,
+  type TeacherMission,
+} from "@/lib/teacher-mission";
 import { getLiveClassroomAction } from "@/server/actions/live";
 import {
   completeStudentCreation,
@@ -100,6 +107,85 @@ const AVATAR_TONE: Record<string, string> = {
   cyan: "bg-[#0284C7] text-white",
   slate: "bg-[#0F172A] text-white",
 };
+
+const ALL_MISSION_NODES = CURRICULUM_TIERS.flatMap((tier) =>
+  nodesForLevel(tier.level),
+);
+
+function TeacherMissionCard() {
+  const [mission, setMission] = useState<TeacherMission | null>(() =>
+    readTeacherMission(),
+  );
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(
+    () => mission?.nodeId ?? ALL_MISSION_NODES[0]?.id ?? "",
+  );
+  const [note, setNote] = useState(() => mission?.note ?? "");
+
+  const assign = () => {
+    if (!selectedNodeId) return;
+    const next: TeacherMission = {
+      nodeId: selectedNodeId,
+      studentId: "all",
+      note: note.trim() || undefined,
+      assignedAt: new Date().toISOString(),
+    };
+    saveTeacherMission(next);
+    setMission(next);
+  };
+
+  const remove = () => {
+    clearTeacherMission();
+    setMission(null);
+    setNote("");
+  };
+
+  return (
+    <section className="rounded-3xl border border-[#DBEAFE] bg-gradient-to-br from-[#EAF1FF]/80 to-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
+          Misión de la semana (clase)
+        </p>
+        {mission && (
+          <button
+            type="button"
+            onClick={remove}
+            className="text-[11px] font-semibold text-[#5B6B82] hover:text-[#0F172A]"
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+      <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+        <select
+          value={selectedNodeId}
+          onChange={(e) => setSelectedNodeId(e.target.value)}
+          aria-label="Elegir lección para misión semanal"
+          className="h-10 min-w-0 flex-1 rounded-2xl border border-[#E2E8F0] bg-white px-3 text-[12px] font-semibold text-[#0F172A]"
+        >
+          {ALL_MISSION_NODES.map((n) => (
+            <option key={n.id} value={n.id}>
+              Nivel {n.level} · {n.title}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={assign}
+          className="h-10 flex-none rounded-full bg-[#0B0F19] px-4 text-[12px] font-semibold text-white"
+        >
+          {mission ? "Actualizar" : "Asignar"}
+        </button>
+      </div>
+      <input
+        type="text"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Nota breve opcional (ej. Para el sábado)"
+        className="mt-2 h-9 w-full rounded-2xl border border-[#E2E8F0] bg-white px-3 text-[12px] text-[#0F172A] placeholder:text-[#94A3B8]"
+      />
+    </section>
+  );
+}
 
 function Field({
   label,
@@ -764,6 +850,7 @@ export function TeacherDashboard({ data }: { data: TeacherDashboardData }) {
 
       {tab === "alumnos" && (
         <div className="space-y-4">
+          <TeacherMissionCard />
           {/* 2 compact metric cards */}
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-3xl border border-[#E2E8F0] bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">

@@ -3,10 +3,11 @@
 import { GraduationCap, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { logoutStudentAction } from "@/server/actions/student-auth";
 import { useAcademy } from "@/components/providers/academy-provider";
 import { CurriculumMap } from "@/components/curriculum/curriculum-map";
+import { DailyEarChallenge } from "@/components/curriculum/daily-ear-challenge";
 import { LessonRunner } from "@/components/curriculum/lesson-runner";
 import {
   CURRICULUM_TIERS,
@@ -14,6 +15,11 @@ import {
   unlockedLevel,
   type CurriculumNode,
 } from "@/data/curriculum";
+import {
+  readTeacherMission,
+  subscribeTeacherMission,
+  type TeacherMission,
+} from "@/lib/teacher-mission";
 import { LEVELS } from "@/lib/academy";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +39,14 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
   const router = useRouter();
   const [heroNode, setHeroNode] = useState<CurriculumNode | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [dailyDoneToday, setDailyDoneToday] = useState(false);
+  const [mission, setMission] = useState<TeacherMission | null>(null);
+
+  useEffect(() => {
+    const sync = () => setMission(readTeacherMission(activeStudent?.id));
+    sync();
+    return subscribeTeacherMission(sync);
+  }, [activeStudent?.id]);
 
   const completedIds = useMemo(
     () => new Set(curriculum.map((row) => row.nodeId)),
@@ -45,7 +59,17 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
     : 1;
   const activeLevel = Math.max(localLevel, teacherLevel);
 
+  const missionNode = useMemo(() => {
+    if (!mission?.nodeId) return null;
+    for (const tier of CURRICULUM_TIERS) {
+      const found = nodesForLevel(tier.level).find((n) => n.id === mission.nodeId);
+      if (found) return found;
+    }
+    return null;
+  }, [mission?.nodeId]);
+
   const nextNode = useMemo(() => {
+    if (missionNode) return missionNode;
     for (const tier of CURRICULUM_TIERS) {
       if (tier.level > activeLevel) break;
       const pending = nodesForLevel(tier.level).find(
@@ -54,7 +78,7 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
       if (pending) return pending;
     }
     return nodesForLevel(activeLevel)[0] ?? null;
-  }, [activeLevel, completedIds]);
+  }, [activeLevel, completedIds, missionNode]);
 
   const currentProgress =
     progress.find((row) => row.levelId === `level-0${activeLevel}`)?.progress ??
@@ -76,7 +100,7 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
   const weekDays = useMemo(() => {
     const today = new Date();
     const active = new Set<number>();
-    if (weeklyMinutes > 0) active.add(todayIndex);
+    if (weeklyMinutes > 0 || dailyDoneToday) active.add(todayIndex);
     const streak = Math.min(6, activeStudent?.streakDays ?? 0);
     for (let step = 1; step <= streak; step += 1) {
       const dayIdx = todayIndex - step;
@@ -93,7 +117,7 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
         isToday: index === todayIndex,
       };
     });
-  }, [activeStudent?.streakDays, todayIndex, weeklyMinutes]);
+  }, [activeStudent?.streakDays, dailyDoneToday, todayIndex, weeklyMinutes]);
 
   if (!activeStudent) {
     return (
@@ -221,18 +245,29 @@ export function MapaView({ teacherMode = false }: { teacherMode?: boolean }) {
         </div>
       </section>
 
-      {/* Hero Practice Card */}
+      {/* Daily 60-second Ear Challenge (Tick-Tock 24h loop) */}
+      <DailyEarChallenge
+        studentId={activeStudent.id}
+        onCompleted={() => setDailyDoneToday(true)}
+      />
+
+      {/* Hero Practice Card (or Teacher Mission) */}
       {nextNode && (
         <section
-          aria-label="Tu siguiente práctica"
+          aria-label={missionNode ? "Misión de la semana" : "Tu siguiente práctica"}
           className="rounded-3xl border border-[#DBEAFE] bg-gradient-to-b from-[#EAF1FF] to-[#FFFFFF] p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#2563EB]">
-            Tu siguiente práctica
+            {missionNode ? "Misión de la semana · Profe Leo" : "Tu siguiente práctica"}
           </p>
           <h2 className="mt-1.5 font-display text-[22px] font-bold leading-snug text-[#0F172A]">
             {nextNode.title}
           </h2>
+          {missionNode && mission?.note && (
+            <p className="mt-1 text-[12px] font-medium text-[#5B6B82]">
+              {mission.note}
+            </p>
+          )}
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#DCEBFF]">
             <div
               className="h-full rounded-full bg-[#2563EB] transition-[width] duration-500"

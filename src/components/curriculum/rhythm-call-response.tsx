@@ -55,7 +55,9 @@ export function RhythmCallResponse({
   const practiceRef = useRef(calibration.practiceMode);
   practiceRef.current = calibration.practiceMode;
 
-  const spb = 60 / drill.bpm;
+  const [slowdown, setSlowdown] = useState(false);
+  const effectiveBpm = slowdown ? Math.max(56, Math.round(drill.bpm * 0.85)) : drill.bpm;
+  const spb = 60 / effectiveBpm;
 
   const barHits = useMemo(() => {
     const inside = drill.hits
@@ -79,6 +81,7 @@ export function RhythmCallResponse({
   const [pulse, setPulse] = useState(0);
   const [tapFlash, setTapFlash] = useState(0);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [timingBias, setTimingBias] = useState<"early" | "center" | "late" | null>(null);
 
   const phaseRef = useRef<Phase>("idle");
   const timers = useRef<number[]>([]);
@@ -86,6 +89,7 @@ export function RhythmCallResponse({
   const expectedRef = useRef<ExpectedHit[]>([]);
   const qualityRef = useRef(0);
   const accuraciesRef = useRef<number[]>([]);
+  const missedBarsRef = useRef(0);
   const completedRef = useRef(false);
   const runBarRef = useRef<(index: number) => void>(() => undefined);
   const finishBarRef = useRef<(index: number) => void>(() => undefined);
@@ -140,10 +144,17 @@ export function RhythmCallResponse({
     const achieved = judged >= Math.ceil(total * 0.75) && barAccuracy >= 70;
 
     if (!achieved) {
-      showFeedback("Casi. Escucha otra vez.", "soft");
+      missedBarsRef.current += 1;
+      if (missedBarsRef.current >= 2 && !slowdown) {
+        setSlowdown(true);
+        showFeedback("Vamos un poco más despacio.", "soft");
+      } else {
+        showFeedback("Casi. Escucha otra vez.", "soft");
+      }
       after(1400, () => runBarRef.current(index));
       return;
     }
+    missedBarsRef.current = 0;
 
     accuraciesRef.current.push(Math.min(100, Math.max(60, barAccuracy)));
     setLit((previous) => {
@@ -237,6 +248,10 @@ export function RhythmCallResponse({
     after(at(8 * spb) - 30, () => {
       setPhase("play");
       phaseRef.current = "play";
+      // Final bar Mini-Concierto: warm backing chord so finishing feels musical
+      if (index === BARS - 1) {
+        audioRef.current.playChord([60, 64, 67, 72], 4 * spb, 0.52);
+      }
     });
 
     for (let count = 0; count < 4; count += 1) {
@@ -288,13 +303,16 @@ export function RhythmCallResponse({
     const window = bestDelta < 0 ? EARLY_WINDOW : LATE_WINDOW;
     qualityRef.current += 100 - Math.min(1, bestDistance / window) * 30;
 
+    setTimingBias(
+      bestDistance < 0.055 ? "center" : bestDelta < 0 ? "early" : "late",
+    );
     showFeedback(
-      bestDistance < 0.06
-        ? "¡Perfecto!"
-        : bestDistance < 0.12
-          ? "¡A tiempo!"
-          : "¡Genial!",
-      "ok",
+      bestDistance < 0.055
+        ? "¡En el pulso!"
+        : bestDelta < 0
+          ? "Un poco temprano"
+          : "Un poco tarde",
+      bestDistance < 0.1 ? "ok" : "soft",
     );
   };
 
@@ -365,15 +383,39 @@ export function RhythmCallResponse({
   return (
     <div className="flex flex-col items-center space-y-6 pt-2">
       {/* 1 centered brief instruction */}
-      <p className="max-w-[280px] text-center font-display text-[20px] font-bold leading-snug text-[#0F172A]">
-        {phase === "idle"
-          ? "Escucha el pulso y repite tocando el pad."
-          : phase === "countin"
-            ? "Prepárate para entrar."
-            : listening
-              ? "Escucha el patrón…"
-              : "Tu turno: toca el pulso"}
-      </p>
+      <div className="text-center">
+        {slowdown && (
+          <p className="mb-1 text-[11px] font-semibold text-[#2563EB]">
+            Tempo adaptado: {effectiveBpm} BPM
+          </p>
+        )}
+        <p className="max-w-[280px] font-display text-[20px] font-bold leading-snug text-[#0F172A]">
+          {phase === "idle"
+            ? "Escucha el pulso y repite tocando el pad."
+            : phase === "countin"
+              ? "Prepárate para entrar."
+              : listening
+                ? "Escucha el patrón…"
+                : bar === BARS - 1
+                  ? "¡Último compás con música!"
+                  : "Tu turno: toca el pulso"}
+        </p>
+      </div>
+
+      {/* Live timing meter: Temprano · En el pulso · Tarde */}
+      {yourTurn && (
+        <div className="flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-semibold">
+          <span className={timingBias === "early" ? "text-amber-600" : "text-[#94A3B8]"}>
+            Temprano
+          </span>
+          <span className={timingBias === "center" ? "text-[#10B981]" : "text-[#94A3B8]"}>
+            ● En el pulso
+          </span>
+          <span className={timingBias === "late" ? "text-amber-600" : "text-[#94A3B8]"}>
+            Tarde
+          </span>
+        </div>
+      )}
 
       {/* Progress dots for the 4 bars */}
       <div className="flex items-center gap-2.5" aria-label={`${litCount} de ${BARS} compases`}>

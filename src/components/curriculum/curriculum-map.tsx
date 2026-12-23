@@ -50,6 +50,16 @@ export function CurriculumMap({
     () => new Map(curriculum.map((row) => [row.nodeId, row.stars])),
     [curriculum],
   );
+  const staleIds = useMemo(() => {
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const cutoff = Date.now() - sevenDaysMs;
+    const set = new Set<string>();
+    for (const row of curriculum) {
+      const ts = Date.parse(row.updatedAt);
+      if (!Number.isNaN(ts) && ts < cutoff) set.add(row.nodeId);
+    }
+    return set;
+  }, [curriculum]);
 
   // Progression = the furthest of (a) what the student has sealed locally and
   // (b) what the teacher unlocked by hand.
@@ -149,12 +159,15 @@ export function CurriculumMap({
             const branch = BRANCHES[node.branch];
             const Icon = BRANCH_ICON[node.branch];
             const done = completedIds.has(node.id);
+            const needsTuning = done && staleIds.has(node.id);
             const stars = starsByNode.get(node.id) ?? 0;
-            const stateLabel = done
-              ? "Completado"
-              : lockedTier
-                ? "Bloqueado"
-                : "Disponible";
+            const stateLabel = needsTuning
+              ? "Necesita afinación"
+              : done
+                ? "Afinado"
+                : lockedTier
+                  ? "Bloqueado"
+                  : "Disponible";
 
             return (
               <div key={node.id} className="relative flex items-center gap-2">
@@ -174,11 +187,13 @@ export function CurriculumMap({
                   <span
                     className={cn(
                       "grid h-11 w-11 flex-none place-items-center rounded-2xl",
-                      done
-                        ? "bg-emerald-50 text-[#10B981]"
-                        : lockedTier
-                          ? "bg-[#F5F7FC] text-[#94A3B8]"
-                          : "bg-[#EAF1FF] text-[#2563EB]",
+                      needsTuning
+                        ? "bg-amber-50 text-amber-600"
+                        : done
+                          ? "bg-emerald-50 text-[#10B981]"
+                          : lockedTier
+                            ? "bg-[#F5F7FC] text-[#94A3B8]"
+                            : "bg-[#EAF1FF] text-[#2563EB]",
                     )}
                   >
                     {lockedTier ? <Lock size={18} /> : <Icon size={20} />}
@@ -191,11 +206,13 @@ export function CurriculumMap({
                     <span
                       className={cn(
                         "mt-0.5 block text-[12px] font-medium",
-                        done
-                          ? "text-[#10B981]"
-                          : lockedTier
-                            ? "text-[#94A3B8]"
-                            : "text-[#2563EB]",
+                        needsTuning
+                          ? "text-amber-600"
+                          : done
+                            ? "text-[#10B981]"
+                            : lockedTier
+                              ? "text-[#94A3B8]"
+                              : "text-[#2563EB]",
                       )}
                     >
                       {stateLabel}

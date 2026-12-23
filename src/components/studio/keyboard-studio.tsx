@@ -88,6 +88,50 @@ const CHORD_PADS = [
   { name: "G7", degree: "V7", root: 7, intervals: [0, 4, 7, 10] },
 ] as const;
 
+type BackingTrackId = "off" | "pop" | "ballad" | "groove";
+
+const BACKING_TRACKS: Array<{
+  id: BackingTrackId;
+  label: string;
+  bpm: number;
+  chords: number[][];
+}> = [
+  { id: "off", label: "Sin pista", bpm: 0, chords: [] },
+  {
+    id: "pop",
+    label: "Pop 95",
+    bpm: 95,
+    chords: [
+      [48, 55, 60, 64],
+      [43, 55, 59, 62],
+      [45, 52, 57, 60],
+      [41, 53, 57, 60],
+    ],
+  },
+  {
+    id: "ballad",
+    label: "Balada 72",
+    bpm: 72,
+    chords: [
+      [48, 55, 60, 64],
+      [45, 52, 57, 60],
+      [41, 53, 57, 60],
+      [43, 50, 55, 59],
+    ],
+  },
+  {
+    id: "groove",
+    label: "Groove 105",
+    bpm: 105,
+    chords: [
+      [45, 52, 57, 60],
+      [41, 53, 57, 60],
+      [48, 55, 60, 64],
+      [43, 55, 59, 62],
+    ],
+  },
+];
+
 const QWERTY: Record<string, number> = {
   KeyA: 0,
   KeyW: 1,
@@ -146,6 +190,7 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
   const [mounted, setMounted] = useState(false);
   const [portrait, setPortrait] = useState(false);
   const [prefsReady, setPrefsReady] = useState(false);
+  const [backingTrack, setBackingTrack] = useState<BackingTrackId>("off");
 
   const padTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -365,7 +410,34 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
       return;
     }
     clearHeld();
+    setBackingTrack("off");
   }, [active, clearHeld, padMidis.length, playingPad]);
+
+  // Synthesized backing band loop (0 KB extra assets, 100% offline)
+  useEffect(() => {
+    if (!active || backingTrack === "off") return;
+    const track = BACKING_TRACKS.find((t) => t.id === backingTrack);
+    if (!track || track.bpm <= 0) return;
+    audioRef.current.unlock();
+    const beatMs = Math.round(60000 / track.bpm);
+    let step = 0;
+    const tick = () => {
+      const beatInBar = step % 4;
+      const barIndex = Math.floor(step / 4) % track.chords.length;
+      if (beatInBar === 0) {
+        audioRef.current.playPercussion("kick", { accent: true });
+        audioRef.current.playChord(track.chords[barIndex], (beatMs * 3.8) / 1000, 0.32);
+      } else if (beatInBar === 2) {
+        audioRef.current.playPercussion("snare");
+      } else {
+        audioRef.current.playPercussion("click");
+      }
+      step += 1;
+    };
+    tick();
+    const id = window.setInterval(tick, beatMs);
+    return () => window.clearInterval(id);
+  }, [active, backingTrack]);
 
   const displayMidis = useMemo(
     () =>
@@ -543,6 +615,33 @@ export function KeyboardStudio({ active = true }: { active?: boolean }) {
         fingering={fingering}
         onFullscreen={() => void enterImmersive()}
       />
+
+      {/* Backing tracks bar: Play over a live synthesized band */}
+      <div className="flex items-center gap-1.5 overflow-x-auto rounded-full border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+        <span className="flex-none pl-2 text-[11px] font-semibold text-[#5B6B82]">
+          Pista:
+        </span>
+        {BACKING_TRACKS.map((track) => {
+          const selected = backingTrack === track.id;
+          return (
+            <button
+              key={track.id}
+              type="button"
+              onClick={() => setBackingTrack(track.id)}
+              className={cn(
+                "flex-none rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
+                selected
+                  ? track.id === "off"
+                    ? "bg-[#F5F7FC] text-[#0F172A]"
+                    : "bg-[#2563EB] text-white"
+                  : "text-[#5B6B82] hover:text-[#0F172A]",
+              )}
+            >
+              {track.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Single compact row for octave and timbre (Grand · Rhodes) */}
       <div className="flex items-center justify-between gap-2 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
