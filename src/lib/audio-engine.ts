@@ -623,9 +623,9 @@ class AudioEngine {
       filter.frequency.setValueAtTime(targetCut, now);
 
       const amp = context.createGain();
-      const peak = 0.92 * (0.35 + velocity * 0.72);
+      const peak = 0.46 * (0.4 + velocity * 0.6);
       amp.gain.setValueAtTime(0.0001, now);
-      amp.gain.linearRampToValueAtTime(peak, now + 0.003);
+      amp.gain.linearRampToValueAtTime(peak, now + 0.005);
 
       const panner = context.createStereoPanner();
       panner.pan.value = clamp(((midi - 64) / 48) * 0.28, -0.28, 0.28);
@@ -825,15 +825,15 @@ class AudioEngine {
     const now = context.currentTime;
     const release = Math.max(0.09, voice.release);
     if (voice.cleanup) window.clearTimeout(voice.cleanup);
-    try {
-      voice.amp.gain.cancelAndHoldAtTime(now);
-    } catch {
-      voice.amp.gain.cancelScheduledValues(now);
-    }
+    // Anchor current gain before ramping down to exact 0 so source.stop() never clicks.
+    const current = Math.max(0.0001, voice.amp.gain.value);
+    voice.amp.gain.cancelScheduledValues(now);
+    voice.amp.gain.setValueAtTime(current, now);
     voice.amp.gain.exponentialRampToValueAtTime(0.0001, now + release);
+    voice.amp.gain.linearRampToValueAtTime(0, now + release + 0.03);
     for (const source of voice.sources) {
       try {
-        source.stop(now + release + 0.04);
+        source.stop(now + release + 0.07);
       } catch {
         /* Already stopped. */
       }
@@ -841,7 +841,7 @@ class AudioEngine {
     voice.cleanup = window.setTimeout(() => {
       if (this.voices.get(voice.midi) === voice) this.voices.delete(voice.midi);
       this.disposeVoice(voice);
-    }, (release + 0.2) * 1000);
+    }, (release + 0.35) * 1000);
   }
 
   private killVoice(voice: Voice, fade = 0.03) {
@@ -852,22 +852,21 @@ class AudioEngine {
     if (context) {
       const now = context.currentTime;
       if (voice.cleanup) window.clearTimeout(voice.cleanup);
-      try {
-        voice.amp.gain.cancelAndHoldAtTime(now);
-      } catch {
-        voice.amp.gain.cancelScheduledValues(now);
-      }
+      const current = Math.max(0.0001, voice.amp.gain.value);
+      voice.amp.gain.cancelScheduledValues(now);
+      voice.amp.gain.setValueAtTime(current, now);
       voice.amp.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+      voice.amp.gain.linearRampToValueAtTime(0, now + fade + 0.02);
       for (const source of voice.sources) {
         try {
-          source.stop(now + fade + 0.02);
+          source.stop(now + fade + 0.05);
         } catch {
           /* Already stopped. */
         }
       }
       voice.cleanup = window.setTimeout(
         () => this.disposeVoice(voice),
-        (fade + 0.1) * 1000,
+        (fade + 0.2) * 1000,
       );
     } else {
       this.disposeVoice(voice);
