@@ -10,7 +10,16 @@
 
 export type BranchId = "ritmo" | "melodia" | "armonia";
 export type LessonStepKind = "sentir" | "escuchar" | "comprender" | "reto";
-export type ChordQuality = "maj" | "min" | "dim" | "sus4" | "maj7" | "m7" | "dom7";
+export type ChordQuality =
+  | "maj"
+  | "min"
+  | "dim"
+  | "sus2"
+  | "sus4"
+  | "add9"
+  | "maj7"
+  | "m7"
+  | "dom7";
 export type Hand = "left" | "right";
 
 export type RhythmHit = { at: number; hand: Hand };
@@ -19,14 +28,14 @@ export type RhythmDrill = {
   kind: "rhythm";
   bpm: number;
   bars: number;
-  beatsPerBar?: 3 | 4;
+  beatsPerBar?: 3 | 4 | 6;
   hits: RhythmHit[];
   label: string;
 };
 
 export type MelodyDrill = {
   kind: "melody";
-  mode: "direction" | "scale" | "interval" | "read";
+  mode: "direction" | "scale" | "interval" | "read" | "degree" | "nashville" | "motif";
   intervals: number[];
   rounds: number;
   baseMidi: number;
@@ -34,6 +43,12 @@ export type MelodyDrill = {
   clef?: "treble" | "bass" | "both";
   scaleNotes?: number[];
   fingering?: number[];
+  scales?: Array<{
+    title: string;
+    subtitle: string;
+    notes: number[];
+    fingering?: number[];
+  }>;
   readNotes?: number[];
 };
 
@@ -47,6 +62,7 @@ export type HarmonyDrill = {
     roman: string;
     rootPc: number;
     quality: ChordQuality;
+    bassPc?: number;
     label?: string;
     midis?: number[];
   }>;
@@ -186,6 +202,36 @@ export const CURRICULUM_TIERS: CurriculumTier[] = [
     subtitle: "Cambio limpio al 1, Re Mayor en doble clave e inversiones reales",
     minutes: 24,
   },
+  {
+    level: 11,
+    title: "Compás 6/8 y Colores Abiertos",
+    subtitle: "Pulso compuesto 6/8, oído de grados y acordes add9 / sus2",
+    minutes: 22,
+  },
+  {
+    level: 12,
+    title: "Independencia y Bajos",
+    subtitle: "Bajo firme + síncopa, pentatónicas y slash chords (G/B, C/G)",
+    minutes: 24,
+  },
+  {
+    level: 13,
+    title: "Tonalidades con Sostenidos",
+    subtitle: "Semicorcheas pop/funk, escalas de La y Mi Mayor y progresiones",
+    minutes: 24,
+  },
+  {
+    level: 14,
+    title: "Sistema Nashville",
+    subtitle: "Dinámicas verso/coro, grados 1-4-5-6m y transposición en vivo",
+    minutes: 26,
+  },
+  {
+    level: 15,
+    title: "Rellenos y Dominantes",
+    subtitle: "Cortes de banda, dictado melódico de oído y dominantes secundarios",
+    minutes: 28,
+  },
 ];
 
 export type CurriculumModule = {
@@ -210,6 +256,13 @@ export const CURRICULUM_MODULES: CurriculumModule[] = [
     subtitle: "Niveles 6 al 10",
     startLevel: 6,
     endLevel: 10,
+  },
+  {
+    moduleNumber: 3,
+    title: "Módulo 3 · Banda y Canciones",
+    subtitle: "Niveles 11 al 15",
+    startLevel: 11,
+    endLevel: 15,
   },
 ];
 
@@ -255,6 +308,22 @@ export const CHORD_QUALITIES: Record<
     emotion: "suspendido",
     formula: "0 · 5 · 7",
     glyph: "◌",
+  },
+  sus2: {
+    label: "Sus2",
+    short: "sus2",
+    intervals: [0, 2, 7],
+    emotion: "suspendido",
+    formula: "0 · 2 · 7",
+    glyph: "◇",
+  },
+  add9: {
+    label: "Add9",
+    short: "add9",
+    intervals: [0, 2, 4, 7],
+    emotion: "alegre",
+    formula: "0 · 2 · 4 · 7",
+    glyph: "✧",
   },
   maj7: {
     label: "Mayor 7",
@@ -324,7 +393,7 @@ const rhythm = (
   label: string,
   hits: RhythmHit[],
   bars = 4,
-  beatsPerBar: 3 | 4 = 4,
+  beatsPerBar: 3 | 4 | 6 = 4,
 ): RhythmDrill => ({
   kind: "rhythm",
   bpm,
@@ -1101,6 +1170,515 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
       ],
     ),
   ),
+
+  /* ============================================================== NIVEL 11 */
+  node(
+    "ritmo",
+    11,
+    "Pulso en 6/8",
+    "Baladas y worship en 1-2-3 · 4-5-6 (132 BPM)",
+    "El compás compuesto de 6/8 agrupa seis corcheas en dos bloques de tres: impulso fuerte en el 1 y respiración secundaria en el 4.",
+    20,
+    340,
+    [
+      step("sentir", "Dos oleadas por compás", "Cuenta 1-2-3 · 4-5-6 con balanceo suave de balada.", "Fuerte en 1 · Suave en 4."),
+      step("escuchar", "Acento en 1 y 4", "Oye el bombo profundo en 1 y el apoyo medio en 4.", "Flujo 6/8 clásico."),
+      step("comprender", "Seis corcheas continuas", "A diferencia del 3/4, el 6/8 se siente como dos pulsos divididos en tres.", "1-2-3 · 4-5-6."),
+      step("reto", "4 compases en 6/8", "Mantén parejo el flujo de seis tiempos sin acelerar.", "Base de baladas modernas."),
+    ],
+    rhythm(
+      132,
+      "Compás 6/8 · 132 BPM",
+      [
+        { at: 0, hand: "left" },
+        { at: 1, hand: "right" },
+        { at: 2, hand: "right" },
+        { at: 3, hand: "left" },
+        { at: 4, hand: "right" },
+        { at: 5, hand: "right" },
+      ],
+      4,
+      6,
+    ),
+  ),
+  node(
+    "melodia",
+    11,
+    "Oído de grados · 1, 3 y 5",
+    "Reconoce tónica, tercera y quinta dentro del acorde",
+    "Un pianista de oído escucha cualquier melodía por su función respecto al acorde base: reposo (1), color (3) o apoyo abierto (5).",
+    22,
+    350,
+    [
+      step("sentir", "El hogar es la 1", "La tónica descansa por completo sobre el bajo del acorde.", "Estabilidad total."),
+      step("escuchar", "La 3ª da emoción", "Define si el acorde ríe (mayor) o suspira (menor).", "Color expresivo."),
+      step("comprender", "La 5ª abre el espacio", "Suena limpia, ancha y flota encima de la tónica.", "Tónica · 3ª · 5ª."),
+      step("reto", "6 grados de oído", "Escucha el acorde y distingue si cantó la 1ª, la 3ª o la 5ª.", "Oído funcional."),
+    ],
+    melody("degree", [0, 4, 7], 6, 60, "Grados 1 · 3 · 5"),
+  ),
+  node(
+    "armonia",
+    11,
+    "Acordes add9 y sus2",
+    "Sonido abierto: Cadd9 · Gsus2 · Fadd9 · Dsus2",
+    "Reemplazar o sumar la 2ª/9ª a una tríada abre la sonoridad pop/worship y conecta acordes sin saltos bruscos.",
+    22,
+    360,
+    [
+      step("sentir", "El aire de la 9ª", "Un add9 conserva el acorde mayor pero añade un brillo luminoso en el centro.", "Tónica · 2ª · 3ª · 5ª."),
+      step("escuchar", "Sus2 sin 3ª", "Gsus2 y Dsus2 quitan la 3ª para flotar neutrales antes de resolver.", "0 · 2 · 7."),
+      step("comprender", "Teclas cercanas", "En Do, agregar Re convierte C en Cadd9 al instante.", "Voces modernas."),
+      step("reto", "Arma add9 y sus2", "Construye Cadd9, Gsus2, Fadd9 y Dsus2 en pantalla o Modo Atril.", "Paleta contemporánea."),
+    ],
+    harmony(
+      "build",
+      ["add9", "sus2"],
+      [0, 7, 5, 2],
+      4,
+      "Cadd9 · Gsus2 · Fadd9 · Dsus2",
+      [
+        {
+          roman: "Iadd9",
+          rootPc: 0,
+          quality: "add9",
+          label: "Cadd9 (Do–Re–Mi–Sol)",
+          midis: [60, 62, 64, 67],
+        },
+        {
+          roman: "Vsus2",
+          rootPc: 7,
+          quality: "sus2",
+          label: "Gsus2 (Sol–La–Re)",
+          midis: [55, 57, 62],
+        },
+        {
+          roman: "IVadd9",
+          rootPc: 5,
+          quality: "add9",
+          label: "Fadd9 (Fa–Sol–La–Do)",
+          midis: [65, 67, 69, 72],
+        },
+        {
+          roman: "IIsus2",
+          rootPc: 2,
+          quality: "sus2",
+          label: "Dsus2 (Re–Mi–La)",
+          midis: [62, 64, 69],
+        },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 12 */
+  node(
+    "ritmo",
+    12,
+    "Bajo firme + síncopa",
+    "Izquierda estable en tierra y derecha sincopada (86 BPM)",
+    "La independencia real aparece cuando la izquierda sostiene los tiempos fuertes (1 y 3) mientras la derecha anticipa entre pulsos.",
+    22,
+    360,
+    [
+      step("sentir", "Ancla en izquierda", "No dejes que el bajo se mueva de los tiempos 1 y 3.", "Tierra firme."),
+      step("escuchar", "Chispas en el 'y'", "La derecha entra en 1-y y 3-y para darle groove al compás.", "Contrapunto rítmico."),
+      step("comprender", "Dos planos distintos", "Piensa en un solo patrón combinado, no en dos cerebros separados.", "Coordinación total."),
+      step("reto", "4 compases sincopados", "Sostén los 86 BPM clavando tierra y síncopa.", "Independencia de banda."),
+    ],
+    rhythm(86, "Bajo firme + síncopa · 86 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1.5, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    12,
+    "Escala Pentatónica",
+    "Do Mayor (C–D–E–G–A–C) y La menor (A–C–D–E–G–A)",
+    "Con solo cinco notas elegidas sin semitonos disonantes, puedes improvisar melodías y fills que siempre suenan musicales.",
+    24,
+    370,
+    [
+      step("sentir", "Cero notas equivocadas", "Al quitar Fa y Si, las cinco notas restantes combinan sobre casi toda la canción.", "Sonido infalible."),
+      step("escuchar", "Mayor vs. menor", "Mismas cinco teclas: empieza en Do para brillar o en La para cantar con alma.", "Dos caras pentatónicas."),
+      step("comprender", "Paso ágil del pulgar", "Usa la digitación marcada para cubrir toda la octava sin trabarte.", "Fills de piano."),
+      step("reto", "Domina ambas pentatónicas", "Toca Pentatónica de Do Mayor y La menor en pantalla o Modo Atril.", "Libertad melódica."),
+    ],
+    melody("scale", [2, 2, 3, 2, 3], 2, 60, "Pentatónicas C y Am", {
+      scales: [
+        {
+          title: "Pentatónica Mayor de Do",
+          subtitle: "Do · Re · Mi · Sol · La · Do (digitación 1-2-3-1-2-5)",
+          notes: [60, 62, 64, 67, 69, 72],
+          fingering: [1, 2, 3, 1, 2, 5],
+        },
+        {
+          title: "Pentatónica Menor de La",
+          subtitle: "La · Do · Re · Mi · Sol · La (digitación 1-2-3-1-2-4)",
+          notes: [57, 60, 62, 64, 67, 69],
+          fingering: [1, 2, 3, 1, 2, 4],
+        },
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    12,
+    "Bajos invertidos · Slash Chords",
+    "C → G/B → Am → C/G → F (línea descendente)",
+    "En un acorde partido como G/B, la parte izquierda indica el acorde y la derecha exige qué nota grave sostiene el bajo: Do→Si→La→Sol→Fa.",
+    24,
+    380,
+    [
+      step("sentir", "Escalera en el bajo", "Escucha cómo la nota más grave camina paso a paso hacia abajo.", "Do → Si → La → Sol → Fa."),
+      step("escuchar", "El poder de G/B y C/G", "Mantiene la calidez arriba mientras el bajo dibuja una melodía propia.", "Slash chords reales."),
+      step("comprender", "Primera nota obligada", "En G/B la tecla más grave debe ser Si; en C/G debe ser Sol.", "Bajo en raíz alternativa."),
+      step("reto", "Enlaza los 5 acordes", "Toca la progresión completa respetando el bajo descendente.", "Sonido cinematográfico."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [0],
+      5,
+      "C → G/B → Am → C/G → F",
+      [
+        {
+          roman: "I",
+          rootPc: 0,
+          quality: "maj",
+          bassPc: 0,
+          label: "C (Do · Mi · Sol)",
+          midis: [60, 64, 67],
+        },
+        {
+          roman: "V/7",
+          rootPc: 7,
+          quality: "maj",
+          bassPc: 11,
+          label: "G/B (Bajo en Si)",
+          midis: [59, 62, 67],
+        },
+        {
+          roman: "vi",
+          rootPc: 9,
+          quality: "min",
+          bassPc: 9,
+          label: "Am (La · Do · Mi)",
+          midis: [57, 60, 64],
+        },
+        {
+          roman: "I/5",
+          rootPc: 0,
+          quality: "maj",
+          bassPc: 7,
+          label: "C/G (Bajo en Sol)",
+          midis: [55, 60, 64],
+        },
+        {
+          roman: "IV",
+          rootPc: 5,
+          quality: "maj",
+          bassPc: 5,
+          label: "F (Fa · La · Do)",
+          midis: [53, 57, 60],
+        },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 13 */
+  node(
+    "ritmo",
+    13,
+    "Semicorcheas pop/funk",
+    "Subdivisiones ágiles dentro de 4/4 (84 BPM)",
+    "Agregar semicorcheas estratégicas ('2 e y') convierte un acompañamiento plano en un groove vivo y articulado.",
+    22,
+    380,
+    [
+      step("sentir", "Subdivisión rápida y relajada", "Cuatro golpecitos parejos por pulso sin tensar la muñeca.", "1-e-y-a."),
+      step("escuchar", "El rebote del funk pop", "Oye el doble toque ligero antes del tiempo 3.", "Precisión micro-rítmica."),
+      step("comprender", "No corras el compás", "Las notas rápidas viven dentro del pulso, no aceleran el metrónomo.", "84 BPM estables."),
+      step("reto", "4 compases con semicorcheas", "Clava cada subdivisión rápida en su lugar.", "Agilidad rítmica."),
+    ],
+    rhythm(84, "Semicorcheas pop/funk · 84 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 1.5, hand: "right" },
+      { at: 1.75, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 3, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    13,
+    "Escalas de La y Mi Mayor",
+    "La (Fa♯, Do♯, Sol♯) y Mi Mayor (Fa♯, Do♯, Sol♯, Re♯)",
+    "Con tres y cuatro sostenidos, tus dedos suben con naturalidad al relieve de las teclas negras usando la misma digitación clásica 1-2-3-1-2-3-4-5.",
+    24,
+    390,
+    [
+      step("sentir", "Las negras ayudan", "La mano se acomoda más natural sobre La y Mi Mayor porque los dedos largos suben a las negras.", "Ergonomía real."),
+      step("escuchar", "La = 3♯ · Mi = 4♯", "La suma Sol♯; Mi añade Re♯ como séptimo grado sensible.", "Tonalidades de guitarra y banda."),
+      step("comprender", "Cruce limpio 1-2-3 · 1-2-3-4-5", "Pulgar cae siempre en tecla blanca después del dedo 3.", "Cero tensión."),
+      step("reto", "La Mayor y Mi Mayor", "Completa ambas escalas en pantalla o en Modo Atril.", "Conquista los sostenidos."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 2, 57, "La Mayor y Mi Mayor", {
+      scales: [
+        {
+          title: "Escala de La Mayor (3♯)",
+          subtitle: "Fa♯ · Do♯ · Sol♯ · Digitación 1-2-3-1-2-3-4-5",
+          notes: [57, 59, 61, 62, 64, 66, 68, 69],
+          fingering: [1, 2, 3, 1, 2, 3, 4, 5],
+        },
+        {
+          title: "Escala de Mi Mayor (4♯)",
+          subtitle: "Fa♯ · Do♯ · Sol♯ · Re♯ · Digitación 1-2-3-1-2-3-4-5",
+          notes: [64, 66, 68, 69, 71, 73, 75, 76],
+          fingering: [1, 2, 3, 1, 2, 3, 4, 5],
+        },
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    13,
+    "Progresiones en A y E",
+    "A → E → F#m → D y E → B → C#m → A",
+    "Tocar con comodidad en La y Mi Mayor te permite acompañar al instante la mayoría de repertorios acústicos, pop y worship en banda.",
+    24,
+    400,
+    [
+      step("sentir", "Dos tonalidades hermanas", "A, E y D aparecen en ambas progresiones; solo cambian los grados menores F#m y C#m.", "Repertorio de banda."),
+      step("escuchar", "El brillo del cuarto y quinto", "Siente el contraste entre F#m (en La) y B / C#m (en Mi).", "Acordes con sostenidos."),
+      step("comprender", "Triángulos con negras", "En E, B y F#m la mano forma un triángulo elegante con el dedo medio arriba.", "Geometría cómoda."),
+      step("reto", "8 acordes en A y E", "Arma ambas ruedas completas y escúchalas sonar.", "Dominio de sostenidos."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [9, 4],
+      8,
+      "A → E → F#m → D y E → B → C#m → A",
+      [
+        { roman: "I (A)", rootPc: 9, quality: "maj", midis: [57, 61, 64] },
+        { roman: "V (A)", rootPc: 4, quality: "maj", midis: [64, 68, 71] },
+        { roman: "vi (A)", rootPc: 6, quality: "min", midis: [66, 69, 73] },
+        { roman: "IV (A)", rootPc: 2, quality: "maj", midis: [62, 66, 69] },
+        { roman: "I (E)", rootPc: 4, quality: "maj", midis: [64, 68, 71] },
+        { roman: "V (E)", rootPc: 11, quality: "maj", midis: [59, 63, 66] },
+        { roman: "vi (E)", rootPc: 1, quality: "min", midis: [61, 64, 68] },
+        { roman: "IV (E)", rootPc: 9, quality: "maj", midis: [57, 61, 64] },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 14 */
+  node(
+    "ritmo",
+    14,
+    "Dinámicas de verso y coro",
+    "De negras contenidas a corcheas abiertas (88 BPM)",
+    "Saber contener la energía en el verso y abrir el pulso en el coro hace que tu acompañamiento respire como un disco real.",
+    24,
+    400,
+    [
+      step("sentir", "Guarda espacio al inicio", "En la primera mitad solo marcas pulsos limpios en tierra; luego abres el flujo.", "Arquitectura dinámica."),
+      step("escuchar", "Explosión controlada", "El paso de negras a corcheas en los pulsos 3 y 4 levanta toda la banda.", "Verso → Precoro."),
+      step("comprender", "Mismo tempo, más densidad", "Más golpes por compás nunca significa acelerar el reloj.", "88 BPM firmes."),
+      step("reto", "4 compases dinámicos", "Controla la transición de menos a más.", "Control escénico."),
+    ],
+    rhythm(88, "Dinámica verso → coro · 88 BPM", [
+      { at: 0, hand: "left" },
+      { at: 2, hand: "left" },
+      { at: 2.5, hand: "right" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    14,
+    "Sistema Nashville · 1-4-5-6m",
+    "Traduce grados numéricos a acordes reales en C, G, D y F",
+    "En vez de memorizar letras fijas, pensar en números (1, 4, 5, 6m) te deja transportar cualquier canción en segundos si cambia el cantante.",
+    26,
+    410,
+    [
+      step("sentir", "Un mapa universal", "1 y 4 y 5 siempre son mayores; el 6m siempre es menor.", "Fórmula 1–4–5–6m."),
+      step("escuchar", "La misma canción en otra voz", "Cambiar de C a D sube todo un tono manteniendo intacta la relación numérica.", "Libertad de tonalidad."),
+      step("comprender", "Cuenta en tu escala", "Ejemplo en G: 1=G, 4=C, 5=D, 6m=Em.", "Lectura numérica."),
+      step("reto", "6 traducciones Nashville", "Identifica al instante el acorde que pide cada número.", "Lenguaje de sesión."),
+    ],
+    melody("nashville", [0, 5, 7, 9], 6, 60, "Sistema Nashville · 1-4-5-6m"),
+  ),
+  node(
+    "armonia",
+    14,
+    "Transportar en vivo",
+    "1 → 5 → 6m → 4 en Re (D) y en Sol (G)",
+    "Aplica ahora el Sistema Nashville sobre el teclado tocando la misma fórmula 1–5–6m–4 primero en D y luego en G.",
+    26,
+    420,
+    [
+      step("sentir", "Piensa 1 · 5 · 6m · 4", "No son ocho acordes aislados: es la misma historia en dos alturas distintas.", "Transposición práctica."),
+      step("escuchar", "De Re a Sol", "En D: D → A → Bm → G. En G: G → D → Em → C.", "Misma función armónica."),
+      step("comprender", "Visualiza los grados", "Ubica el 1 como ancla y siente la caída al 5, subida al 6m y descanso al 4.", "Oído relativo."),
+      step("reto", "Transporta en directo", "Toca las dos progresiones seguidas sin dudar.", "Músico versátil."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [2, 7],
+      8,
+      "1→5→6m→4 en D y G",
+      [
+        {
+          roman: "1 (en D)",
+          rootPc: 2,
+          quality: "maj",
+          label: "D · Grado 1 de Re",
+          midis: [62, 66, 69],
+        },
+        {
+          roman: "5 (en D)",
+          rootPc: 9,
+          quality: "maj",
+          label: "A · Grado 5 de Re",
+          midis: [57, 61, 64],
+        },
+        {
+          roman: "6m (en D)",
+          rootPc: 11,
+          quality: "min",
+          label: "Bm · Grado 6m de Re",
+          midis: [59, 62, 66],
+        },
+        {
+          roman: "4 (en D)",
+          rootPc: 7,
+          quality: "maj",
+          label: "G · Grado 4 de Re",
+          midis: [55, 59, 62],
+        },
+        {
+          roman: "1 (en G)",
+          rootPc: 7,
+          quality: "maj",
+          label: "G · Grado 1 de Sol",
+          midis: [55, 59, 62],
+        },
+        {
+          roman: "5 (en G)",
+          rootPc: 2,
+          quality: "maj",
+          label: "D · Grado 5 de Sol",
+          midis: [62, 66, 69],
+        },
+        {
+          roman: "6m (en G)",
+          rootPc: 4,
+          quality: "min",
+          label: "Em · Grado 6m de Sol",
+          midis: [64, 67, 71],
+        },
+        {
+          roman: "4 (en G)",
+          rootPc: 0,
+          quality: "maj",
+          label: "C · Grado 4 de Sol",
+          midis: [60, 64, 67],
+        },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 15 */
+  node(
+    "ritmo",
+    15,
+    "Cortes y breaks de banda",
+    "Silencios abruptos y reentrada en tiempo 1 (92 BPM)",
+    "Un corte limpio de toda la banda en el tiempo 2 y reentrada exacta en el 3 y 4 crea tensión dramática antes de un estribillo.",
+    24,
+    430,
+    [
+      step("sentir", "El silencio también suena", "Cortar seco en el 2 deja respirar la voz o el redoble.", "Control del silencio."),
+      step("escuchar", "Cuenta por dentro", "Durante el hueco de silencio tu reloj interno nunca se detiene.", "92 BPM internos."),
+      step("comprender", "Entrada quirúrgica", "Golpe en 1 · silencio total en 2 · remate en 3 y 3-y.", "Groove de concierto."),
+      step("reto", "4 compases de breaks", "Respeta cada silencio y clava el regreso al pulso.", "Precisión total."),
+    ],
+    rhythm(92, "Breaks de banda · 92 BPM", [
+      { at: 0, hand: "left" },
+      { at: 2, hand: "right" },
+      { at: 2.5, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    15,
+    "Sacar melodías de oído",
+    "Dictado melódico corto de 3 a 4 notas en Do Mayor",
+    "Escuchar un motivo breve, cantarlo mentalmente y encontrarlo directo en el teclado es la puerta definitiva para sacar cualquier canción.",
+    28,
+    450,
+    [
+      step("sentir", "Primero canta la frase", "Si tu oído retiene la curva (sube, baja, repite), tus dedos la encuentran rápido.", "Oído → Mano."),
+      step("escuchar", "Ancla en Do–Mi–Sol", "Todas las frases arrancan dentro de Do Mayor cerca de Do central.", "Referencia tonal."),
+      step("comprender", "Sin prisa", "Puedes repetir el motivo cuantas veces necesites o tocarlo en Modo Atril.", "Dictado real."),
+      step("reto", "5 melodías de oído", "Reproduce exactamente cada frase de 3 a 4 notas.", "Oído independiente."),
+    ],
+    melody("motif", [2, 4, 5, 7], 5, 60, "Dictado melódico en Do Mayor"),
+  ),
+  node(
+    "armonia",
+    15,
+    "Dominantes secundarios",
+    "C → E7 → Am → F y C → A7 → Dm → G",
+    "Un dominante secundario pide prestado un acorde de 7ª de otra tonalidad (E7 hacia Am, A7 hacia Dm) para empujar con tensión irresistible.",
+    28,
+    480,
+    [
+      step("sentir", "Un giro inesperado", "En Do Mayor, Em es menor natural; volverlo E7 introduce Sol♯ apuntando directo a La.", "Tensión direccional."),
+      step("escuchar", "E7 → Am y A7 → Dm", "Siente cómo esa séptima extra pide caer en el acorde siguiente.", "Color clásico y soul."),
+      step("comprender", "Sensible hacia el destino", "E7 sube a Sol♯ para aterrizar en La (Am); A7 sube a Do♯ para caer en Re (Dm).", "V7 del grado objetivo."),
+      step("reto", "Domina ambos giros", "Arma las dos progresiones con dominantes secundarios reales.", "Graduación Módulo 3."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min", "dom7"],
+      [0],
+      8,
+      "C → E7 → Am → F y C → A7 → Dm → G",
+      [
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        {
+          roman: "V7/vi",
+          rootPc: 4,
+          quality: "dom7",
+          label: "E7 · Empuja hacia Am",
+          midis: [64, 68, 71, 74],
+        },
+        { roman: "vi", rootPc: 9, quality: "min", midis: [57, 60, 64] },
+        { roman: "IV", rootPc: 5, quality: "maj", midis: [53, 57, 60] },
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        {
+          roman: "V7/ii",
+          rootPc: 9,
+          quality: "dom7",
+          label: "A7 · Empuja hacia Dm",
+          midis: [57, 61, 64, 67],
+        },
+        { roman: "ii", rootPc: 2, quality: "min", midis: [62, 65, 69] },
+        { roman: "V", rootPc: 7, quality: "maj", midis: [55, 59, 62] },
+      ],
+    ),
+  ),
 ];
 
 export const CURRICULUM_LEVEL_COUNT = CURRICULUM_TIERS.length;
@@ -1148,6 +1726,16 @@ export const MODULE_EXAMS: ModuleExam[] = [
     subtitle: "Doble clave, tonalidades reales, pulso e instrumento en vivo",
     passThreshold: 80,
     xp: 550,
+    branch: "armonia",
+  },
+  {
+    id: "exam-mod-3",
+    moduleNumber: 3,
+    afterLevel: 15,
+    title: "Examen Módulo 3 · Músico de Banda",
+    subtitle: "Compás 6/8, Nashville, slash chords y progresión en vivo",
+    passThreshold: 80,
+    xp: 700,
     branch: "armonia",
   },
 ];

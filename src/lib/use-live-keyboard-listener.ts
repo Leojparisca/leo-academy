@@ -20,13 +20,16 @@ export type LiveChordDetection = {
   chordSymbol: string;
   rootPc: number;
   quality: ChordQuality;
+  bassPc?: number;
   confidence: number;
 };
 
 const SUPPORTED_QUALITIES: ChordQuality[] = [
   "maj",
   "min",
+  "sus2",
   "sus4",
+  "add9",
   "maj7",
   "dom7",
   "m7",
@@ -221,8 +224,10 @@ function detectChordChromagram(
       }
     }
 
-    // Require distinct pitches so a single note's overtone doesn't mimic a full triad.
-    if (activeTones < 3) continue;
+    // Require distinct pitches so a single note's overtone doesn't mimic a triad,
+    // and require 4 distinct pitches for 4-note extensions like add9.
+    const requiredTones = tpl.quality === "add9" ? 4 : 3;
+    if (activeTones < requiredTones) continue;
 
     const cosine = dot / (chromaNorm * tpl.norm);
     const penalty = (unexplained / totalEnergy) * 0.28;
@@ -272,6 +277,7 @@ function matchMidiChord(midis: number[]): LiveChordDetection | null {
     chordSymbol: best.symbol,
     rootPc: best.rootPc,
     quality: best.quality,
+    bassPc,
     confidence: 1,
   };
 }

@@ -276,17 +276,18 @@ export function RhythmCallResponse({
     const listenStart = startAt + beatsPerBar * spb;
     const turnStart = listenStart + beatsPerBar * spb;
 
-    // Schedule all audio on the Web Audio clock.
+    // Schedule all audio on the Web Audio clock (6/8 marks primary accent on 1, secondary on 4).
     for (let count = 0; count < beatsPerBar; count += 1) {
-      audioRef.current.playPercussion("click", {
+      const clickKind = beatsPerBar === 6 && count === 3 ? "woodblock" : "click";
+      audioRef.current.playPercussion(clickKind, {
         when: startAt + count * spb,
         accent: count === 0,
       });
-      audioRef.current.playPercussion("click", {
+      audioRef.current.playPercussion(clickKind, {
         when: listenStart + count * spb,
         accent: count === 0,
       });
-      audioRef.current.playPercussion("click", {
+      audioRef.current.playPercussion(clickKind, {
         when: turnStart + count * spb,
         accent: count === 0,
       });
@@ -572,8 +573,13 @@ export function RhythmCallResponse({
         ))}
       </div>
 
-      {/* Clear beat indicator (1..3 for 3/4 or 1..4 for 4/4) with rhythmic figure glyph */}
-      <div className="flex items-center justify-center gap-4 pt-2 pb-1">
+      {/* Clear beat indicator (1..3 for 3/4, 1..4 for 4/4, or 1-2-3 · 4-5-6 for 6/8) */}
+      <div
+        className={cn(
+          "flex items-center justify-center pt-2 pb-1",
+          beatsPerBar === 6 ? "gap-1.5" : "gap-4",
+        )}
+      >
         {Array.from({ length: beatsPerBar }, (_, i) => i + 1).map((num, index) => {
           const activeBeat = phase !== "idle" && beat === index;
           const hasOn = uniqueHitTimes.some((t) => Math.abs(t - index) < 0.08);
@@ -588,33 +594,46 @@ export function RhythmCallResponse({
                 : hasOff
                   ? "𝄽♪"
                   : "𝄽";
+          const isSecondaryAccent = beatsPerBar === 6 && num === 4;
           return (
-            <div key={num} className="flex flex-col items-center gap-1">
-              <span
-                className={cn(
-                  "text-[15px] leading-none font-semibold",
-                  !hasOn && !hasOff ? "text-[#94A3B8]" : "text-[#2563EB]",
-                )}
-                aria-hidden
-              >
-                {glyph}
-              </span>
-              <motion.span
-                animate={activeBeat ? { scale: 1.12 } : { scale: 1 }}
-                transition={{ duration: 0.14 }}
-                className={cn(
-                  "grid h-14 w-14 place-items-center rounded-full border text-[20px] font-bold tabular-nums transition-colors",
-                  activeBeat
-                    ? yourTurn
-                      ? "border-[#0B0F19] bg-[#0B0F19] text-white"
-                      : "border-[#2563EB] bg-[#2563EB] text-white"
-                    : !hasOn && !hasOff
-                      ? "border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-[#94A3B8]"
-                      : "border-[#E2E8F0] bg-white text-[#5B6B82]",
-                )}
-              >
-                {num}
-              </motion.span>
+            <div key={num} className="flex items-center">
+              {beatsPerBar === 6 && num === 4 && (
+                <span className="mx-1 text-[16px] font-bold text-[#94A3B8]" aria-hidden>
+                  ·
+                </span>
+              )}
+              <div className="flex flex-col items-center gap-1">
+                <span
+                  className={cn(
+                    "text-[15px] leading-none font-semibold",
+                    !hasOn && !hasOff ? "text-[#94A3B8]" : "text-[#2563EB]",
+                  )}
+                  aria-hidden
+                >
+                  {glyph}
+                </span>
+                <motion.span
+                  animate={activeBeat ? { scale: 1.12 } : { scale: 1 }}
+                  transition={{ duration: 0.14 }}
+                  className={cn(
+                    "grid place-items-center rounded-full border font-bold tabular-nums transition-colors",
+                    beatsPerBar === 6
+                      ? "h-10 w-10 text-[16px]"
+                      : "h-14 w-14 text-[20px]",
+                    activeBeat
+                      ? yourTurn
+                        ? "border-[#0B0F19] bg-[#0B0F19] text-white"
+                        : "border-[#2563EB] bg-[#2563EB] text-white"
+                      : !hasOn && !hasOff
+                        ? "border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-[#94A3B8]"
+                        : isSecondaryAccent
+                          ? "border-[#BFDBFE] bg-[#EAF1FF] text-[#2563EB]"
+                          : "border-[#E2E8F0] bg-white text-[#5B6B82]",
+                  )}
+                >
+                  {num}
+                </motion.span>
+              </div>
             </div>
           );
         })}

@@ -158,11 +158,11 @@ export function CurriculumMap({
           Mapa por nivel
         </h2>
 
-        {/* Module switcher (Módulo 1 · N1–N5 | Módulo 2 · N6–N10) */}
+        {/* Module switcher (Módulo 1 · N1–N5 | Módulo 2 · N6–N10 | Módulo 3 · N11–N15) */}
         <div
           role="tablist"
           aria-label="Módulos del pensum"
-          className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
+          className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
         >
           {CURRICULUM_MODULES.map((mod) => {
             const isSelected = mod.moduleNumber === selectedModule.moduleNumber;
@@ -181,20 +181,20 @@ export function CurriculumMap({
                   setSelectedLevel(target);
                 }}
                 className={cn(
-                  "flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors",
+                  "flex flex-col items-start rounded-xl px-2.5 py-2 text-left transition-colors",
                   isSelected
                     ? "bg-[#0B0F19] text-white"
                     : "text-[#5B6B82] hover:bg-[#F5F7FC] hover:text-[#0F172A]",
                   modLocked && !isSelected && "opacity-70",
                 )}
               >
-                <span className="flex items-center gap-1.5 text-[12px] font-bold">
-                  {modLocked && <Lock size={11} />}
-                  {mod.title}
+                <span className="flex items-center gap-1 text-[11px] font-bold leading-tight sm:text-[12px]">
+                  {modLocked && <Lock size={10} />}
+                  Módulo {mod.moduleNumber}
                 </span>
                 <span
                   className={cn(
-                    "text-[11px]",
+                    "mt-0.5 text-[10px] leading-tight sm:text-[11px]",
                     isSelected ? "text-white/75" : "text-[#5B6B82]",
                   )}
                 >

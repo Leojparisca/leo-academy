@@ -38,6 +38,7 @@ type ChordTask = {
   hint: string;
   midis: number[];
   rootPc: number;
+  bassPc?: number;
   quality: ChordQuality;
   earOnly?: boolean;
 };
@@ -124,12 +125,17 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
   }
 
   if (drill.progression && drill.progression.length > 0) {
-    // Level 2..10 custom chord builders, progressions, 7ths & voice-led inversions
+    // Level 2..15 custom chord builders, slash chords, secondary dominants & inversions
     return drill.progression.map((item) => {
       const qMeta = CHORD_QUALITIES[item.quality];
       const midis = item.midis ?? makeChordMidis(item.rootPc, item.quality);
+      const baseSymbol = `${LETTER_BY_PC[item.rootPc]}${qMeta.short}`;
+      const symbol =
+        item.bassPc !== undefined && item.bassPc !== item.rootPc
+          ? `${baseSymbol}/${LETTER_BY_PC[item.bassPc]}`
+          : baseSymbol;
       return {
-        symbol: `${LETTER_BY_PC[item.rootPc]}${qMeta.short}`,
+        symbol,
         spanish:
           item.label ??
           `${formatMidi(60 + item.rootPc, "solfege", false)} ${qMeta.label}`,
@@ -141,6 +147,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
             : `Tríada (${qMeta.formula})`),
         midis,
         rootPc: item.rootPc,
+        bassPc: item.bassPc,
         quality: item.quality,
       };
     });
@@ -343,6 +350,15 @@ export function HarmonyGuided({
     const heard = listener.liveChord;
     if (!heard || performance.now() < cooldownUntilRef.current) return;
     if (heard.rootPc === current.rootPc && heard.quality === current.quality) {
+      // On USB-MIDI, require the exact slash bass note when specified; mic accepts base chord.
+      if (
+        listener.inputSource === "midi" &&
+        current.bassPc !== undefined &&
+        heard.bassPc !== undefined &&
+        heard.bassPc !== current.bassPc
+      ) {
+        return;
+      }
       cooldownUntilRef.current = performance.now() + 550;
       listener.resetDetection();
       setSelected(current.midis);
@@ -359,12 +375,12 @@ export function HarmonyGuided({
     standActive,
   ]);
 
-  // Compute keyboard bounds dynamically so every chord (including 7ths & inversions) fits cleanly
+  // Compute keyboard bounds dynamically so every chord (including slash chords & 7ths) fits cleanly
   const { startMidi, endMidi } = useMemo(() => {
     if (!current) return { startMidi: 60, endMidi: 72 };
     const minM = Math.min(...current.midis);
     const maxM = Math.max(...current.midis);
-    const start = minM < 60 ? 55 : 60;
+    const start = minM < 55 ? 53 : minM < 60 ? 55 : 60;
     const end = maxM > 72 ? 76 : 72;
     return { startMidi: start, endMidi: end };
   }, [current]);

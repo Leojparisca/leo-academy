@@ -196,14 +196,20 @@ test("sync persistence schema enforces idempotency and 7-day rolling weeklyMinut
   client.close();
 });
 
-test("curriculum keeps L1-5 intact, adds L6-10 + exam-mod-2, and gates L6 on exam-mod-1", () => {
-  assert.equal(CURRICULUM_NODES.length, 30);
-  assert.equal(MODULE_EXAMS.length, 2);
+test("curriculum keeps L1-10 intact, adds L11-15 + exam-mod-3, and gates L6/L11 on exams", () => {
+  assert.equal(CURRICULUM_NODES.length, 45);
+  assert.equal(MODULE_EXAMS.length, 3);
   assert.ok(getCurriculumOrExamMeta("exam-mod-1"));
   assert.ok(getCurriculumOrExamMeta("exam-mod-2"));
+  assert.ok(getCurriculumOrExamMeta("exam-mod-3"));
   assert.ok(getCurriculumOrExamMeta("cur-melodia-9"));
+  assert.ok(getCurriculumOrExamMeta("cur-armonia-15"));
 
   const l1to5 = CURRICULUM_NODES.filter((n) => n.level <= 5).map((n) => n.id);
   assert.equal(unlockedLevel(l1to5), 5);
   assert.equal(unlockedLevel([...l1to5, "exam-mod-1"]), 6);
+
+  const l1to10 = CURRICULUM_NODES.filter((n) => n.level <= 10).map((n) => n.id);
+  assert.equal(unlockedLevel([...l1to10, "exam-mod-1"]), 10);
+  assert.equal(unlockedLevel([...l1to10, "exam-mod-1", "exam-mod-2"]), 11);
 });

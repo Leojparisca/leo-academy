@@ -68,19 +68,28 @@ type EarQuestion =
       playScale?: number[];
       answer: string;
       options: Array<{ id: string; label: string }>;
+    }
+  | {
+      kind: "meter";
+      prompt: string;
+      beatsPerBar: 4 | 6;
+      bpm: number;
+      answer: string;
+      options: Array<{ id: string; label: string }>;
     };
 
 type ChordSpec = {
   symbol: string;
   label: string;
   rootPc: number;
+  bassPc?: number;
   quality: ChordQuality;
   pcs: number[];
 };
 
 type RhythmSpec = {
   bpm: number;
-  beatsPerBar: 3 | 4;
+  beatsPerBar: 3 | 4 | 6;
   bars: [number[], number[]];
   title: string;
   subtitle: string;
@@ -129,12 +138,22 @@ const BASS_BANK = [
   { midi: 59, name: "Si" },
 ];
 
-function chordSpec(rootPc: number, quality: ChordQuality, label: string): ChordSpec {
+function chordSpec(
+  rootPc: number,
+  quality: ChordQuality,
+  label: string,
+  bassPc?: number,
+): ChordSpec {
   const def = CHORD_QUALITIES[quality];
+  const baseSymbol = `${LETTERS[rootPc]}${def.short}`;
   return {
-    symbol: `${LETTERS[rootPc]}${def.short}`,
+    symbol:
+      bassPc !== undefined && bassPc !== rootPc
+        ? `${baseSymbol}/${LETTERS[bassPc]}`
+        : baseSymbol,
     label,
     rootPc,
+    bassPc,
     quality,
     pcs: def.intervals.map((step) => (rootPc + step) % 12),
   };
@@ -363,7 +382,136 @@ const BLUEPRINT_MOD_2: ExamBlueprint = {
   ],
 };
 
+const BLUEPRINT_MOD_3: ExamBlueprint = {
+  earSummary: "Compás 6/8, Sistema Nashville (1-4-5-6m) y tonalidades (4 preguntas)",
+  harmonySummary: "Acordes de banda sin ayudas: add9, sus2, slash y E7 (3 acordes)",
+  rhythmSummary: "Pulso compuesto 6/8 o groove con breaks (2 compases)",
+  keyboardSummary: "Progresión C → G/B → Am → F en tu teclado real",
+  harmonyRange: [55, 74],
+  keyboardRange: [53, 72],
+  buildEar: () => {
+    const is68 = Math.random() < 0.5;
+    const meterQ: EarQuestion = {
+      kind: "meter",
+      prompt: "Escucha el patrón de batería. ¿Está en 6/8 o en 4/4?",
+      beatsPerBar: is68 ? 6 : 4,
+      bpm: is68 ? 132 : 88,
+      answer: is68 ? "6/8" : "4/4",
+      options: [
+        { id: "6/8", label: "6/8 (Compuesto)" },
+        { id: "4/4", label: "4/4 (Binario)" },
+      ],
+    };
+
+    const nashvillePool: EarQuestion[] = shuffle([
+      {
+        kind: "key-sig",
+        prompt: "En Sistema Nashville en Sol (G), ¿qué acorde es el grado 5?",
+        playScale: [55, 59, 62],
+        answer: "D",
+        options: [
+          { id: "D", label: "D" },
+          { id: "C", label: "C" },
+          { id: "Em", label: "Em" },
+          { id: "A", label: "A" },
+        ],
+      },
+      {
+        kind: "key-sig",
+        prompt: "En Sistema Nashville en Re (D), ¿qué acorde corresponde al grado 6m?",
+        playScale: [62, 66, 69],
+        answer: "Bm",
+        options: [
+          { id: "Bm", label: "Bm" },
+          { id: "G", label: "G" },
+          { id: "A", label: "A" },
+          { id: "Em", label: "Em" },
+        ],
+      },
+      {
+        kind: "key-sig",
+        prompt: "En La Mayor (A), ¿qué acorde es el grado 4?",
+        playScale: [57, 61, 64],
+        answer: "D",
+        options: [
+          { id: "D", label: "D" },
+          { id: "E", label: "E" },
+          { id: "F#m", label: "F#m" },
+          { id: "G", label: "G" },
+        ],
+      },
+    ]);
+
+    const keyAlterationQ: EarQuestion =
+      Math.random() < 0.5
+        ? {
+            kind: "key-sig",
+            prompt: "¿Cuáles son los 3 sostenidos de la escala de La Mayor (A)?",
+            playScale: [57, 59, 61, 62, 64, 66, 68, 69],
+            answer: "fa#-do#-sol#",
+            options: [
+              { id: "fa#-do#-sol#", label: "Fa♯, Do♯ y Sol♯" },
+              { id: "fa#-do#", label: "Solo Fa♯ y Do♯" },
+              { id: "fa#-do#-sol#-re#", label: "Fa♯, Do♯, Sol♯ y Re♯" },
+              { id: "sib-mib", label: "Si♭ y Mi♭" },
+            ],
+          }
+        : {
+            kind: "key-sig",
+            prompt: "¿Cuántos sostenidos tiene la tonalidad de Mi Mayor (E)?",
+            playScale: [64, 66, 68, 69, 71, 73, 75, 76],
+            answer: "4",
+            options: [
+              { id: "4", label: "4 (Fa♯, Do♯, Sol♯, Re♯)" },
+              { id: "3", label: "3 (Fa♯, Do♯, Sol♯)" },
+              { id: "2", label: "2 (Fa♯, Do♯)" },
+              { id: "1", label: "1 (Fa♯)" },
+            ],
+          };
+
+    return shuffle([meterQ, nashvillePool[0], nashvillePool[1], keyAlterationQ]);
+  },
+  buildHarmony: () =>
+    shuffle([
+      chordSpec(0, "add9", "Cadd9 (Do–Re–Mi–Sol)"),
+      chordSpec(7, "sus2", "Gsus2 (Sol–La–Re)"),
+      chordSpec(7, "maj", "G/B (Bajo obligado en Si)", 11),
+      chordSpec(4, "dom7", "E7 (Mi–Sol♯–Si–Re)"),
+      chordSpec(6, "min", "F♯m (Fa♯–La–Do♯)"),
+      chordSpec(11, "min", "Bm (Si–Re–Fa♯)"),
+    ]).slice(0, 3),
+  buildRhythm: () =>
+    Math.random() < 0.5
+      ? {
+          bpm: 132,
+          beatsPerBar: 6,
+          bars: [
+            [0, 1, 2, 3, 4, 5],
+            [0, 3, 4, 5],
+          ],
+          title: "Pulso compuesto 6/8",
+          subtitle: "Acento principal en 1 y secundario en 4 (1-2-3 · 4-5-6).",
+        }
+      : {
+          bpm: 90,
+          beatsPerBar: 4,
+          bars: [
+            [0, 1, 2, 3],
+            [0, 2, 2.5, 3.5],
+          ],
+          title: "Groove con cortes (breaks)",
+          subtitle: "Compás 1 en negras · Compás 2 con corte seco en el 2 y regreso en 3.",
+        },
+  progression: [
+    chordSpec(0, "maj", "Do mayor", 0),
+    chordSpec(7, "maj", "Sol con bajo Si", 11),
+    chordSpec(9, "min", "La menor", 9),
+    chordSpec(5, "maj", "Fa mayor", 5),
+  ],
+};
+
 function blueprintFor(exam: ModuleExam): ExamBlueprint {
+  if (exam.moduleNumber === 3) return BLUEPRINT_MOD_3;
   if (exam.moduleNumber === 2) return BLUEPRINT_MOD_2;
   return BLUEPRINT_MOD_1;
 }
@@ -517,6 +665,24 @@ export function ModuleExamRunner({
         }, idx * 170);
         timersRef.current.push(t);
       });
+    } else if (question.kind === "meter") {
+      const spb = 60 / question.bpm;
+      const totalClicks = question.beatsPerBar * 2;
+      for (let i = 0; i < totalClicks; i += 1) {
+        const step = i % question.beatsPerBar;
+        const kind =
+          step === 0
+            ? "kick"
+            : question.beatsPerBar === 6 && step === 3
+              ? "woodblock"
+              : question.beatsPerBar === 4 && (step === 1 || step === 3)
+                ? "snare"
+                : "click";
+        const t = window.setTimeout(() => {
+          audioRef.current.playPercussion(kind, { accent: step === 0 });
+        }, i * spb * 1000);
+        timersRef.current.push(t);
+      }
     }
   }, []);
 
@@ -596,13 +762,17 @@ export function ModuleExamRunner({
 
     const next = [...pickedMidis, midi];
     setPickedMidis(next);
-    if (next.length < 3) return;
-
     const q = harmonyQuestions[harmonyIndex];
     if (!q) return;
+    if (next.length < q.pcs.length) return;
+
     const pickedPcs = new Set(next.map(midiToPc));
+    const bassMatches =
+      q.bassPc === undefined || midiToPc(Math.min(...next)) === q.bassPc;
     const exactMatch =
-      pickedPcs.size === q.pcs.length && q.pcs.every((pc) => pickedPcs.has(pc));
+      pickedPcs.size === q.pcs.length &&
+      q.pcs.every((pc) => pickedPcs.has(pc)) &&
+      bassMatches;
 
     const nextHits = harmonyHits + (exactMatch ? 1 : 0);
     if (exactMatch) {
@@ -808,6 +978,14 @@ export function ModuleExamRunner({
       listener.liveChord.rootPc === target.rootPc &&
       listener.liveChord.quality === target.quality
     ) {
+      if (
+        listener.inputSource === "midi" &&
+        target.bassPc !== undefined &&
+        listener.liveChord.bassPc !== undefined &&
+        listener.liveChord.bassPc !== target.bassPc
+      ) {
+        return;
+      }
       cooldownUntilRef.current = performance.now() + 420;
       listener.resetDetection();
       if (progIndex + 1 < progression.length) {
@@ -831,11 +1009,15 @@ export function ModuleExamRunner({
 
     const next = [...screenPicked, midi];
     setScreenPicked(next);
-    if (next.length < 3) return;
+    if (next.length < target.pcs.length) return;
 
     const pcs = new Set(next.map(midiToPc));
+    const bassOk =
+      target.bassPc === undefined || midiToPc(Math.min(...next)) === target.bassPc;
     const exact =
-      pcs.size === target.pcs.length && target.pcs.every((pc) => pcs.has(pc));
+      pcs.size === target.pcs.length &&
+      target.pcs.every((pc) => pcs.has(pc)) &&
+      bassOk;
 
     if (exact) {
       audioRef.current.playChord(next, 0.9, 0.72);
@@ -1055,7 +1237,7 @@ export function ModuleExamRunner({
                 {currentHarmony.symbol}
               </h2>
               <p className="text-[13px] text-[#5B6B82]">
-                {currentHarmony.label} · Toca 3 notas distintas
+                {currentHarmony.label} · Toca {currentHarmony.pcs.length} notas distintas
               </p>
             </div>
 
@@ -1079,7 +1261,8 @@ export function ModuleExamRunner({
                     : "text-[#5B6B82]",
               )}
             >
-              {harmonyFeedback ?? `${pickedMidis.length}/3 notas seleccionadas`}
+              {harmonyFeedback ??
+                `${pickedMidis.length}/${currentHarmony.pcs.length} notas seleccionadas`}
             </p>
           </div>
         )}
@@ -1088,7 +1271,8 @@ export function ModuleExamRunner({
           <div className="space-y-6 rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
             <div className="space-y-1">
               <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
-                Pulso · {rhythmSpec.beatsPerBar}/4 · {rhythmSpec.bpm} BPM
+                Pulso · {rhythmSpec.beatsPerBar === 6 ? "6/8" : `${rhythmSpec.beatsPerBar}/4`} ·{" "}
+                {rhythmSpec.bpm} BPM
               </p>
               <h2 className="font-display text-[22px] font-bold text-[#0F172A]">
                 {rhythmSpec.title}
@@ -1096,19 +1280,33 @@ export function ModuleExamRunner({
               <p className="text-[13px] text-[#5B6B82]">{rhythmSpec.subtitle}</p>
             </div>
 
-            <div className="flex justify-center gap-3">
+            <div
+              className={cn(
+                "flex items-center justify-center",
+                rhythmSpec.beatsPerBar === 6 ? "gap-1.5" : "gap-3",
+              )}
+            >
               {Array.from({ length: rhythmSpec.beatsPerBar }, (_, i) => i + 1).map(
                 (num) => (
-                  <div
-                    key={num}
-                    className={cn(
-                      "grid h-12 w-12 place-items-center rounded-2xl border text-[16px] font-bold transition-colors",
-                      rhythmBeat === num && rhythmState !== "ready"
-                        ? "border-[#2563EB] bg-[#2563EB] text-white"
-                        : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                  <div key={num} className="flex items-center">
+                    {rhythmSpec.beatsPerBar === 6 && num === 4 && (
+                      <span className="mx-1 text-[15px] font-bold text-[#94A3B8]">
+                        ·
+                      </span>
                     )}
-                  >
-                    {num}
+                    <div
+                      className={cn(
+                        "grid place-items-center rounded-2xl border font-bold transition-colors",
+                        rhythmSpec.beatsPerBar === 6
+                          ? "h-10 w-10 text-[15px]"
+                          : "h-12 w-12 text-[16px]",
+                        rhythmBeat === num && rhythmState !== "ready"
+                          ? "border-[#2563EB] bg-[#2563EB] text-white"
+                          : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                      )}
+                    >
+                      {num}
+                    </div>
                   </div>
                 ),
               )}
@@ -1274,7 +1472,7 @@ export function ModuleExamRunner({
               <div className="space-y-3">
                 <p className="text-center text-[13px] font-semibold text-[#5B6B82]">
                   Arma <strong className="text-[#0F172A]">{currentProg.symbol}</strong>{" "}
-                  ({currentProg.label}) · {screenPicked.length}/3 notas
+                  ({currentProg.label}) · {screenPicked.length}/{currentProg.pcs.length} notas
                 </p>
                 <LessonKeyboard
                   startMidi={blueprint.keyboardRange[0]}

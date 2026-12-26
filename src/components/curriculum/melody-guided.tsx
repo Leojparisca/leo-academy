@@ -28,6 +28,81 @@ type EarRound = {
   direction: "up" | "down";
 };
 
+type DegreeRound = {
+  chordMidis: number[];
+  targetMidi: number;
+  degree: 1 | 3 | 5;
+  keyLabel: string;
+};
+
+type NashvilleRound = {
+  keyName: string;
+  keyTonic: number;
+  degree: "1" | "4" | "5" | "6m";
+  answer: string;
+  targetMidis: number[];
+  options: string[];
+};
+
+const NASHVILLE_ROUNDS: NashvilleRound[] = [
+  {
+    keyName: "Do (C)",
+    keyTonic: 60,
+    degree: "4",
+    answer: "F",
+    targetMidis: [65, 69, 72],
+    options: ["C", "F", "G", "Am"],
+  },
+  {
+    keyName: "Sol (G)",
+    keyTonic: 55,
+    degree: "5",
+    answer: "D",
+    targetMidis: [62, 66, 69],
+    options: ["G", "C", "D", "Em"],
+  },
+  {
+    keyName: "Re (D)",
+    keyTonic: 62,
+    degree: "6m",
+    answer: "Bm",
+    targetMidis: [59, 62, 66],
+    options: ["D", "G", "A", "Bm"],
+  },
+  {
+    keyName: "Fa (F)",
+    keyTonic: 53,
+    degree: "4",
+    answer: "Bb",
+    targetMidis: [58, 62, 65],
+    options: ["F", "Bb", "C", "Dm"],
+  },
+  {
+    keyName: "Sol (G)",
+    keyTonic: 55,
+    degree: "6m",
+    answer: "Em",
+    targetMidis: [64, 67, 71],
+    options: ["G", "C", "D", "Em"],
+  },
+  {
+    keyName: "Re (D)",
+    keyTonic: 62,
+    degree: "5",
+    answer: "A",
+    targetMidis: [57, 61, 64],
+    options: ["D", "G", "A", "Bm"],
+  },
+];
+
+const MOTIF_ROUNDS: number[][] = [
+  [60, 62, 64],
+  [64, 65, 67],
+  [67, 64, 60],
+  [60, 64, 67, 65],
+  [67, 69, 67, 64],
+];
+
 type ScaleSpec = {
   title: string;
   subtitle: string;
@@ -68,6 +143,16 @@ export function MelodyGuided({
   audioRef.current = audio;
 
   const customScales = useMemo<ScaleSpec[] | null>(() => {
+    if (drill.scales?.length) {
+      return drill.scales.map((s) => ({
+        title: s.title,
+        subtitle: s.subtitle,
+        startMidi: Math.min(...s.notes),
+        endMidi: Math.max(...s.notes),
+        notes: s.notes,
+        fingering: s.fingering,
+      }));
+    }
     if (!drill.scaleNotes?.length) return null;
     const minM = Math.min(...drill.scaleNotes);
     const maxM = Math.max(...drill.scaleNotes);
@@ -83,7 +168,7 @@ export function MelodyGuided({
         fingering: drill.fingering,
       },
     ];
-  }, [drill.fingering, drill.label, drill.scaleNotes]);
+  }, [drill.fingering, drill.label, drill.scaleNotes, drill.scales]);
 
   const activeScales = customScales ?? SCALES;
   const isHybridScaleRead = Boolean(
@@ -126,6 +211,33 @@ export function MelodyGuided({
     }
     return out;
   }, [drill.intervals, drill.mode, totalRounds]);
+
+  const degreeRounds = useMemo<DegreeRound[]>(() => {
+    const roots = [
+      { root: 60, label: "Do" },
+      { root: 65, label: "Fa" },
+      { root: 67, label: "Sol" },
+    ];
+    const degrees: Array<1 | 3 | 5> = [1, 5, 3, 1, 3, 5];
+    return Array.from({ length: totalRounds }, (_, i) => {
+      const r = roots[i % roots.length];
+      const deg = degrees[i % degrees.length];
+      const offset = deg === 1 ? 0 : deg === 3 ? 4 : 7;
+      return {
+        chordMidis: [r.root, r.root + 4, r.root + 7],
+        targetMidi: r.root + offset,
+        degree: deg,
+        keyLabel: r.label,
+      };
+    });
+  }, [totalRounds]);
+
+  const motifRounds = useMemo<number[][]>(() => {
+    return Array.from(
+      { length: totalRounds },
+      (_, i) => MOTIF_ROUNDS[i % MOTIF_ROUNDS.length],
+    );
+  }, [totalRounds]);
 
   const readRounds = useMemo<number[]>(() => {
     if (isHybridScaleRead) return readPool;
@@ -199,14 +311,64 @@ export function MelodyGuided({
     [after],
   );
 
-  // Auto-play audio prompt on new direction/interval round
+  const playDegreeRound = useCallback(
+    (round: DegreeRound) => {
+      audioRef.current.unlock();
+      audioRef.current.playChord(round.chordMidis, 0.9, 0.72);
+      after(720, () => {
+        setActiveMidi(round.targetMidi);
+        audioRef.current.playNote(round.targetMidi, 0.95, 0.86);
+      });
+      after(1450, () => setActiveMidi(null));
+    },
+    [after],
+  );
+
+  const playMotifRound = useCallback(
+    (notes: number[]) => {
+      audioRef.current.unlock();
+      notes.forEach((midi, idx) => {
+        after(idx * 430, () => {
+          setActiveMidi(midi);
+          audioRef.current.playNote(midi, 0.45, 0.82);
+        });
+      });
+      after(notes.length * 430 + 250, () => setActiveMidi(null));
+    },
+    [after],
+  );
+
+  // Auto-play audio prompt on ear / degree / motif rounds
   useEffect(() => {
-    if (drill.mode !== "direction" && drill.mode !== "interval") return;
-    const pair = earRounds[roundIdx];
-    if (!pair) return;
-    const id = after(260, () => playPair(pair));
-    return () => window.clearTimeout(id);
-  }, [after, drill.mode, earRounds, playPair, roundIdx]);
+    if (drill.mode === "direction" || drill.mode === "interval") {
+      const pair = earRounds[roundIdx];
+      if (!pair) return;
+      const id = after(260, () => playPair(pair));
+      return () => window.clearTimeout(id);
+    }
+    if (drill.mode === "degree") {
+      const round = degreeRounds[roundIdx];
+      if (!round) return;
+      const id = after(260, () => playDegreeRound(round));
+      return () => window.clearTimeout(id);
+    }
+    if (drill.mode === "motif") {
+      const notes = motifRounds[roundIdx];
+      if (!notes) return;
+      const id = after(260, () => playMotifRound(notes));
+      return () => window.clearTimeout(id);
+    }
+  }, [
+    after,
+    degreeRounds,
+    drill.mode,
+    earRounds,
+    motifRounds,
+    playDegreeRound,
+    playMotifRound,
+    playPair,
+    roundIdx,
+  ]);
 
   const advanceRound = useCallback(() => {
     if (roundIdx + 1 >= totalRounds) {
@@ -240,13 +402,16 @@ export function MelodyGuided({
     after(820, advanceRound);
   };
 
-  /* ---------------- Mode 2: Scale Builder (C, G, F, D Major + Fingering) - */
+  /* ---------------- Mode 2: Scale Builder (C, G, F, D, A, E, Penta) ----- */
   const showingHybridRead = isHybridScaleRead && roundIdx > 0;
-  const activeStepMode: "direction" | "interval" | "scale" | "read" =
+  const activeStepMode: MelodyDrill["mode"] =
     showingHybridRead ? "read" : drill.mode;
   const readIdx = showingHybridRead ? roundIdx - 1 : roundIdx;
 
-  const canUseStand = activeStepMode === "scale" || activeStepMode === "read";
+  const canUseStand =
+    activeStepMode === "scale" ||
+    activeStepMode === "read" ||
+    activeStepMode === "motif";
   const listener = useLiveKeyboardListener({
     mode: "mono",
     enabled: standActive && canUseStand,
@@ -326,6 +491,48 @@ export function MelodyGuided({
     [advanceRound, after, locked, readIdx, readRounds, showFeedback],
   );
 
+  /* ---------------- Mode 5: Motif Ear Dictation ------------------------ */
+  const handleMotifKey = useCallback(
+    (midi: number, fromStand = false) => {
+      if (locked || doneRef.current) return;
+      const motif = motifRounds[roundIdx] ?? [];
+      if (!fromStand) {
+        audioRef.current.unlock();
+        audioRef.current.playNote(midi, 0.55, 0.82);
+      }
+
+      const expected = motif[scaleStep];
+      if (midi !== expected) {
+        mistakesRef.current += 1;
+        missStreakRef.current += 1;
+        setWrongMidi(midi);
+        after(360, () => setWrongMidi(null));
+        if (missStreakRef.current >= 2) {
+          setAutoHint(true);
+          showFeedback(
+            `Pista: toca ${formatMidi(expected, "solfege", false)}`,
+            "soft",
+          );
+        } else {
+          showFeedback("Escucha otra vez la curva de la frase.", "soft");
+        }
+        return;
+      }
+
+      missStreakRef.current = 0;
+      const nextStep = scaleStep + 1;
+      setRevealMidis(motif.slice(0, nextStep));
+      if (nextStep >= motif.length) {
+        setLocked(true);
+        showFeedback("¡Frase sacada de oído!", "ok");
+        after(850, advanceRound);
+      } else {
+        setScaleStep(nextStep);
+      }
+    },
+    [advanceRound, after, locked, motifRounds, roundIdx, scaleStep, showFeedback],
+  );
+
   // Modo Atril (Mono): match incoming YIN pitch or MIDI note against expected key.
   useEffect(() => {
     if (!standActive || !canUseStand || locked || doneRef.current) return;
@@ -347,15 +554,25 @@ export function MelodyGuided({
         listener.resetDetection();
         handleReadKey(note.midi, true);
       }
+    } else if (activeStepMode === "motif") {
+      const motif = motifRounds[roundIdx] ?? [];
+      const expected = motif[scaleStep];
+      if (note.midi === expected) {
+        cooldownUntilRef.current = performance.now() + 300;
+        listener.resetDetection();
+        handleMotifKey(note.midi, true);
+      }
     }
   }, [
     activeScales,
     activeStepMode,
     canUseStand,
+    handleMotifKey,
     handleReadKey,
     handleScaleKey,
     listener,
     locked,
+    motifRounds,
     readIdx,
     readRounds,
     roundIdx,
@@ -628,6 +845,181 @@ export function MelodyGuided({
             wrongMidi={wrongMidi}
             showLabels={autoHint}
             onPress={(m) => handleReadKey(m)}
+          />
+        </div>
+      )}
+
+      {/* MODE: DEGREE EAR (1, 3, 5 over chord) */}
+      {activeStepMode === "degree" && degreeRounds[roundIdx] && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+              Acorde base: {degreeRounds[roundIdx].keyLabel} Mayor
+            </p>
+            <h3 className="mt-1 font-display text-[20px] font-bold text-[#0F172A]">
+              ¿La nota suelta es la 1ª, la 3ª o la 5ª?
+            </h3>
+            <button
+              type="button"
+              onClick={() => playDegreeRound(degreeRounds[roundIdx])}
+              className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-5 text-[13px] font-bold text-[#2563EB]"
+            >
+              <Volume2 size={15} />
+              Escuchar acorde y nota
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {([
+              { deg: 1 as const, label: "1 · Tónica" },
+              { deg: 3 as const, label: "3 · Tercera" },
+              { deg: 5 as const, label: "5 · Quinta" },
+            ]).map((item) => (
+              <button
+                key={item.deg}
+                type="button"
+                disabled={locked}
+                onClick={() => {
+                  const current = degreeRounds[roundIdx];
+                  if (item.deg === current.degree) {
+                    setLocked(true);
+                    setRevealMidis([current.targetMidi]);
+                    showFeedback(`¡Exacto! Grado ${item.deg}.`, "ok");
+                    after(820, advanceRound);
+                  } else {
+                    mistakesRef.current += 1;
+                    showFeedback("Escucha su relación con la tónica.", "soft");
+                    playDegreeRound(current);
+                  }
+                }}
+                className="flex h-24 flex-col items-center justify-center rounded-2xl border-2 border-[#E2E8F0] bg-white px-2 text-center transition-transform active:scale-95 hover:border-[#2563EB]"
+              >
+                <span className="font-display text-[22px] font-bold text-[#0F172A]">
+                  {item.deg}
+                </span>
+                <span className="text-[11px] font-semibold text-[#5B6B82]">
+                  {item.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* MODE: NASHVILLE SYSTEM (1-4-5-6m) */}
+      {activeStepMode === "nashville" &&
+        NASHVILLE_ROUNDS[roundIdx % NASHVILLE_ROUNDS.length] && (
+          <div className="space-y-4">
+            {(() => {
+              const nr = NASHVILLE_ROUNDS[roundIdx % NASHVILLE_ROUNDS.length];
+              return (
+                <>
+                  <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                      Sistema Nashville · Tonalidad de {nr.keyName}
+                    </p>
+                    <h3 className="mt-1 font-display text-[22px] font-bold text-[#0F172A]">
+                      ¿Qué acorde corresponde al grado {nr.degree}?
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioRef.current.unlock();
+                        audioRef.current.playChord(
+                          [nr.keyTonic, nr.keyTonic + 4, nr.keyTonic + 7],
+                          0.85,
+                          0.72,
+                        );
+                        after(650, () => {
+                          audioRef.current.playChord(nr.targetMidis, 1.0, 0.78);
+                        });
+                      }}
+                      className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-4 text-[12px] font-bold text-[#2563EB]"
+                    >
+                      <Volume2 size={14} />
+                      Oír tonalidad y acorde
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {nr.options.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={locked}
+                        onClick={() => {
+                          if (opt === nr.answer) {
+                            setLocked(true);
+                            audioRef.current.playChord(nr.targetMidis, 1.0, 0.78);
+                            showFeedback(`¡Exacto! ${nr.degree} en ${nr.keyName} es ${nr.answer}.`, "ok");
+                            after(850, advanceRound);
+                          } else {
+                            mistakesRef.current += 1;
+                            showFeedback("Cuenta los pasos desde la tónica 1.", "soft");
+                          }
+                        }}
+                        className="flex h-20 items-center justify-center rounded-2xl border-2 border-[#E2E8F0] bg-white font-display text-[22px] font-bold text-[#0F172A] transition-transform active:scale-95 hover:border-[#2563EB]"
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+      {/* MODE: MELODIC EAR DICTATION (3-4 notes) */}
+      {activeStepMode === "motif" && motifRounds[roundIdx] && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+              Dictado melódico · {motifRounds[roundIdx].length} notas
+            </p>
+            <h3 className="mt-1 font-display text-[20px] font-bold text-[#0F172A]">
+              Escucha la frase y tócala igual
+            </h3>
+            <div className="mt-3 flex justify-center gap-2">
+              {motifRounds[roundIdx].map((m, idx) => {
+                const done = idx < scaleStep;
+                return (
+                  <span
+                    key={`${m}-${idx}`}
+                    className={cn(
+                      "inline-flex h-8 min-w-[44px] items-center justify-center rounded-full border px-2.5 text-[12px] font-bold",
+                      done
+                        ? "border-[#10B981]/30 bg-emerald-50 text-[#047857]"
+                        : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                    )}
+                  >
+                    {done ? formatMidi(m, "solfege", false) : idx + 1}
+                  </span>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => playMotifRound(motifRounds[roundIdx])}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-4 text-[13px] font-bold text-[#2563EB]"
+            >
+              <Volume2 size={15} />
+              Repetir frase
+            </button>
+          </div>
+
+          <LessonKeyboard
+            startMidi={60}
+            endMidi={72}
+            picked={revealMidis}
+            activeMidi={activeMidi}
+            highlighted={
+              autoHint && scaleStep < motifRounds[roundIdx].length
+                ? [motifRounds[roundIdx][scaleStep]]
+                : []
+            }
+            wrongMidi={wrongMidi}
+            onPress={(m) => handleMotifKey(m)}
           />
         </div>
       )}
