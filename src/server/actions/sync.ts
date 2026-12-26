@@ -7,7 +7,7 @@ import {
   backupDumpSchema,
   type BackupSummary,
 } from "@/lib/backup";
-import { CURRICULUM_BY_ID } from "@/data/curriculum";
+import { getCurriculumOrExamMeta } from "@/data/curriculum";
 import { getReadyDb } from "@/server/db/client";
 import {
   curriculumProgress,
@@ -253,7 +253,7 @@ export async function syncBackupAction(
       );
 
       for (const record of dump.curriculumProgress) {
-        const node = CURRICULUM_BY_ID.get(record.nodeId);
+        const node = getCurriculumOrExamMeta(record.nodeId);
         if (!knownStudents.has(record.studentId) || !node) {
           counts.rejected.curriculumProgress.push(
             curriculumProgressKey(record),

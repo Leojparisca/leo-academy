@@ -39,6 +39,7 @@ import {
 } from "@/lib/progress-package";
 import {
   getCurriculumNode,
+  getCurriculumOrExamMeta,
   xpForNode,
   type BranchId,
   type CurriculumNode,
@@ -300,12 +301,13 @@ export async function readUnsyncedCurriculum(studentId?: string) {
     : await db.curriculumProgress.filter((row) => row.synced === 0).toArray();
   return rows.map((row) => {
     const node = getCurriculumNode(row.nodeId);
+    const meta = node ? null : getCurriculumOrExamMeta(row.nodeId);
     return {
       studentId: row.studentId,
       nodeId: row.nodeId,
       stars: row.stars,
       accuracy: row.accuracy,
-      xp: node ? xpForNode(node, row.stars) : 0,
+      xp: node ? xpForNode(node, row.stars) : (meta?.xp ?? 0),
       clientId: `curr-${row.studentId}-${row.nodeId}`,
       createdAt: row.updatedAt,
     };
@@ -574,7 +576,7 @@ export async function markAttendanceSynced(
  */
 export async function saveCurriculumResult(input: {
   studentId: string;
-  node: CurriculumNode;
+  node: Pick<CurriculumNode, "id" | "branch" | "level" | "title">;
   stars: 1 | 2 | 3;
   accuracy: number;
   xp: number;

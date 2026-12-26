@@ -641,6 +641,85 @@ export function getCurriculumNode(nodeId: string): CurriculumNode | null {
   return CURRICULUM_BY_ID.get(nodeId) ?? null;
 }
 
+/**
+ * Extensible module consolidation exams placed after every 5 levels
+ * (N5, N10, N15, N20). Stored separately from `CURRICULUM_NODES` so the 15
+ * core `cur-*` lesson IDs and `unlockedLevel` math remain untouched.
+ */
+export type ModuleExam = {
+  id: string;
+  moduleNumber: number;
+  afterLevel: number;
+  title: string;
+  subtitle: string;
+  passThreshold: number;
+  xp: number;
+  branch: BranchId;
+};
+
+export const MODULE_EXAMS: ModuleExam[] = [
+  {
+    id: "exam-mod-1",
+    moduleNumber: 1,
+    afterLevel: 5,
+    title: "Examen Módulo 1 · Fundamentos",
+    subtitle: "Oído, lectura, armonía, pulso y prueba real en teclado",
+    passThreshold: 80,
+    xp: 400,
+    branch: "armonia",
+  },
+];
+
+export const MODULE_EXAMS_BY_ID = new Map(
+  MODULE_EXAMS.map((exam) => [exam.id, exam] as const),
+);
+
+export function getModuleExam(examId: string): ModuleExam | null {
+  return MODULE_EXAMS_BY_ID.get(examId) ?? null;
+}
+
+export function moduleExamAfterLevel(level: number): ModuleExam | null {
+  return MODULE_EXAMS.find((exam) => exam.afterLevel === level) ?? null;
+}
+
+export function isModuleExamId(nodeId: string) {
+  return MODULE_EXAMS_BY_ID.has(nodeId);
+}
+
+/** Shared lookup for curriculum nodes and module exams during sync/persistence. */
+export function getCurriculumOrExamMeta(nodeId: string): {
+  id: string;
+  branch: BranchId;
+  level: number;
+  title: string;
+  xp: number;
+  isExam: boolean;
+} | null {
+  const node = CURRICULUM_BY_ID.get(nodeId);
+  if (node) {
+    return {
+      id: node.id,
+      branch: node.branch,
+      level: node.level,
+      title: node.title,
+      xp: node.xp,
+      isExam: false,
+    };
+  }
+  const exam = MODULE_EXAMS_BY_ID.get(nodeId);
+  if (exam) {
+    return {
+      id: exam.id,
+      branch: exam.branch,
+      level: exam.afterLevel,
+      title: exam.title,
+      xp: exam.xp,
+      isExam: true,
+    };
+  }
+  return null;
+}
+
 export function nodesForLevel(level: number) {
   return BRANCH_ORDER.map(
     (branch) =>

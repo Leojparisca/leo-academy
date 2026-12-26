@@ -3,6 +3,7 @@
 import { AnimatePresence } from "framer-motion";
 import {
   AudioLines,
+  Award,
   BookOpen,
   Lock,
   Piano,
@@ -12,14 +13,17 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademy } from "@/components/providers/academy-provider";
 import { LessonRunner } from "@/components/curriculum/lesson-runner";
+import { ModuleExamRunner } from "@/components/curriculum/module-exam";
 import { TeacherGuideSheet } from "@/components/teacher/teacher-guide-sheet";
 import {
   BRANCHES,
   CURRICULUM_TIERS,
+  moduleExamAfterLevel,
   nodesForLevel,
   unlockedLevel,
   type BranchId,
   type CurriculumNode,
+  type ModuleExam,
 } from "@/data/curriculum";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +41,7 @@ export function CurriculumMap({
   const { curriculum, activeStudent, progressState, reloadProgress } =
     useAcademy();
   const [openNode, setOpenNode] = useState<CurriculumNode | null>(null);
+  const [openExam, setOpenExam] = useState<ModuleExam | null>(null);
   const [guideNode, setGuideNode] = useState<CurriculumNode | null>(null);
   const [retrying, setRetrying] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -48,6 +53,10 @@ export function CurriculumMap({
   );
   const starsByNode = useMemo(
     () => new Map(curriculum.map((row) => [row.nodeId, row.stars])),
+    [curriculum],
+  );
+  const accuracyByNode = useMemo(
+    () => new Map(curriculum.map((row) => [row.nodeId, row.accuracy])),
     [curriculum],
   );
   const staleIds = useMemo(() => {
@@ -76,10 +85,10 @@ export function CurriculumMap({
   }, [activeLevel]);
 
   useEffect(() => {
-    if (openNode || !triggerRef.current) return;
+    if (openNode || openExam || !triggerRef.current) return;
     triggerRef.current.focus({ preventScroll: true });
     triggerRef.current = null;
-  }, [openNode]);
+  }, [openExam, openNode]);
 
   useEffect(() => {
     if (guideNode || !guideTriggerRef.current) return;
@@ -89,6 +98,14 @@ export function CurriculumMap({
 
   const nodes = nodesForLevel(selectedLevel);
   const lockedTier = selectedLevel > activeLevel;
+  const levelExam = moduleExamAfterLevel(selectedLevel);
+  const levelLessonsDone = nodes.every((entry) => completedIds.has(entry.id));
+  const examDone = levelExam ? completedIds.has(levelExam.id) : false;
+  const examUnlocked = Boolean(
+    levelExam && (levelLessonsDone || examDone || teacherMode),
+  );
+  const examStars = levelExam ? starsByNode.get(levelExam.id) ?? 0 : 0;
+  const examAccuracy = levelExam ? accuracyByNode.get(levelExam.id) : undefined;
 
   return (
     <section aria-labelledby="curriculo" className="space-y-4">
@@ -116,7 +133,7 @@ export function CurriculumMap({
 
       <div
         className="space-y-3"
-        inert={openNode || guideNode ? true : undefined}
+        inert={openNode || openExam || guideNode ? true : undefined}
       >
         <h2 id="curriculo" className="sr-only">
           Mapa por nivel
@@ -246,6 +263,69 @@ export function CurriculumMap({
               </div>
             );
           })}
+          {levelExam && (
+            <button
+              type="button"
+              disabled={!examUnlocked}
+              onClick={(event) => {
+                if (!examUnlocked) return;
+                triggerRef.current = event.currentTarget;
+                setOpenExam(levelExam);
+              }}
+              className={cn(
+                "flex w-full items-center gap-3.5 rounded-3xl border p-4 text-left shadow-[0_10px_30px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.99]",
+                examDone
+                  ? "border-amber-300 bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/60 to-white"
+                  : examUnlocked
+                    ? "border-amber-300 bg-gradient-to-r from-[#FFFBEB] to-white"
+                    : "cursor-not-allowed border-[#E2E8F0] bg-white opacity-60",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid h-11 w-11 flex-none place-items-center rounded-2xl",
+                  examDone
+                    ? "bg-amber-100 text-amber-700"
+                    : examUnlocked
+                      ? "bg-amber-50 text-amber-600"
+                      : "bg-[#F5F7FC] text-[#94A3B8]",
+                )}
+              >
+                {examUnlocked ? <Award size={20} /> : <Lock size={18} />}
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-[15px] font-bold text-[#0F172A]">
+                  {levelExam.title}
+                </span>
+                <span
+                  className={cn(
+                    "mt-0.5 block text-[12px] font-medium",
+                    examDone
+                      ? "text-[#10B981]"
+                      : examUnlocked
+                        ? "text-amber-700"
+                        : "text-[#94A3B8]",
+                  )}
+                >
+                  {examDone
+                    ? `Aprobado · ${examAccuracy ?? 100}%`
+                    : examUnlocked
+                      ? `Disponible · +${levelExam.xp} XP`
+                      : `Bloqueado · Completa Nivel ${levelExam.afterLevel}`}
+                </span>
+              </span>
+
+              <span className="inline-flex flex-none items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-bold tabular-nums text-[#0F172A] ring-1 ring-amber-200/80">
+                <Star
+                  size={12}
+                  className={examDone ? "text-amber-500" : "text-[#94A3B8]"}
+                  fill={examDone ? "currentColor" : "none"}
+                />
+                {examStars}/3
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -262,6 +342,13 @@ export function CurriculumMap({
             key={openNode.id}
             node={openNode}
             onClose={() => setOpenNode(null)}
+          />
+        )}
+        {openExam && (
+          <ModuleExamRunner
+            key={openExam.id}
+            exam={openExam}
+            onClose={() => setOpenExam(null)}
           />
         )}
       </AnimatePresence>

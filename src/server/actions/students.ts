@@ -2,7 +2,10 @@
 
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { CURRICULUM_BY_ID } from "@/data/curriculum";
+import {
+  CURRICULUM_BY_ID,
+  getCurriculumOrExamMeta,
+} from "@/data/curriculum";
 import type { ActionResult, Student } from "@/lib/academy";
 import type { StudentProgressPackage } from "@/lib/progress-package";
 import { scoreRowId, xpRowId } from "@/lib/sync-keys";
@@ -226,7 +229,9 @@ export async function syncPracticeSessionsAction(
 const curriculumSyncSchema = z.object({
   clientId: z.string().min(8).max(80),
   studentId: z.string().min(3).max(80),
-  nodeId: z.string().regex(/^cur-(ritmo|melodia|armonia)-[1-5]$/),
+  nodeId: z
+    .string()
+    .regex(/^(cur-(ritmo|melodia|armonia)-[1-5]|exam-mod-\d{1,2})$/),
   stars: z.number().int().min(1).max(3),
   accuracy: z.number().int().min(0).max(100),
   xp: z.number().int().min(0).max(10_000),
@@ -254,7 +259,7 @@ export async function syncCurriculumResultAction(
     };
   }
 
-  const node = CURRICULUM_BY_ID.get(data.nodeId);
+  const node = getCurriculumOrExamMeta(data.nodeId);
   if (!node) {
     return {
       ok: false,

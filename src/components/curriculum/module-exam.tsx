@@ -1,0 +1,1260 @@
+"use client";
+
+import { motion } from "framer-motion";
+import {
+  Award,
+  Check,
+  Hand,
+  Mic,
+  Piano,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Usb,
+  Volume2,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LessonKeyboard } from "@/components/curriculum/lesson-keyboard";
+import { Stars } from "@/components/games/game-ui";
+import { useAcademy } from "@/components/providers/academy-provider";
+import {
+  CHORD_QUALITIES,
+  starsForAccuracy,
+  type ChordQuality,
+  type ModuleExam,
+} from "@/data/curriculum";
+import { LETTERS, SOLFEGE, midiToPc } from "@/lib/harmony";
+import { useAudioEngine } from "@/lib/use-audio-engine";
+import { useLiveKeyboardListener } from "@/lib/use-live-keyboard-listener";
+import {
+  rhythmCompensation,
+  useRhythmCalibration,
+} from "@/lib/use-rhythm-calibration";
+import { cn } from "@/lib/utils";
+
+type ExamPhase = "intro" | "ear" | "harmony" | "rhythm" | "keyboard" | "result";
+
+type EarQuestion =
+  | {
+      kind: "color";
+      prompt: string;
+      rootMidi: number;
+      quality: "maj" | "min";
+      answer: string;
+      options: Array<{ id: string; label: string }>;
+    }
+  | {
+      kind: "interval";
+      prompt: string;
+      rootMidi: number;
+      semitones: number;
+      answer: string;
+      options: Array<{ id: string; label: string }>;
+    }
+  | {
+      kind: "staff";
+      prompt: string;
+      targetMidi: number;
+      step: number;
+      answer: string;
+      options: Array<{ id: string; label: string }>;
+    };
+
+type HarmonyQuestion = {
+  symbol: string;
+  label: string;
+  rootPc: number;
+  quality: ChordQuality;
+  pcs: number[];
+};
+
+const STAFF_TREBLE_NOTES: Array<{ midi: number; step: number; solfege: string }> =
+  [
+    { midi: 60, step: 0, solfege: "Do" },
+    { midi: 62, step: 1, solfege: "Re" },
+    { midi: 64, step: 2, solfege: "Mi" },
+    { midi: 65, step: 3, solfege: "Fa" },
+    { midi: 67, step: 4, solfege: "Sol" },
+    { midi: 69, step: 5, solfege: "La" },
+    { midi: 71, step: 6, solfege: "Si" },
+  ];
+
+const HARMONY_BANK: Array<{ rootPc: number; quality: ChordQuality; label: string }> =
+  [
+    { rootPc: 0, quality: "maj", label: "Do mayor" },
+    { rootPc: 7, quality: "maj", label: "Sol mayor" },
+    { rootPc: 9, quality: "min", label: "La menor" },
+    { rootPc: 5, quality: "maj", label: "Fa mayor" },
+    { rootPc: 0, quality: "min", label: "Do menor" },
+  ];
+
+const PROGRESSION_TARGET: HarmonyQuestion[] = [
+  { symbol: "C", label: "Do mayor", rootPc: 0, quality: "maj", pcs: [0, 4, 7] },
+  { symbol: "G", label: "Sol mayor", rootPc: 7, quality: "maj", pcs: [7, 11, 2] },
+  { symbol: "Am", label: "La menor", rootPc: 9, quality: "min", pcs: [9, 0, 4] },
+  { symbol: "F", label: "Fa mayor", rootPc: 5, quality: "maj", pcs: [5, 9, 0] },
+];
+
+const EXAM_RHYTHM_BPM = 84;
+const EXAM_RHYTHM_BEATS: number[][] = [
+  [0, 1, 2, 3],
+  [0, 1, 2, 2.5, 3],
+];
+
+function shuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildEarQuestions(): EarQuestion[] {
+  const colorRoot = [60, 62, 65, 67, 69][Math.floor(Math.random() * 5)];
+  const colorQuality: "maj" | "min" = Math.random() < 0.5 ? "maj" : "min";
+  const colorQ: EarQuestion = {
+    kind: "color",
+    prompt: "Escucha el acorde. ¿Suena mayor o menor?",
+    rootMidi: colorRoot,
+    quality: colorQuality,
+    answer: colorQuality,
+    options: [
+      { id: "maj", label: "Mayor" },
+      { id: "min", label: "Menor" },
+    ],
+  };
+
+  const intervalPool = [
+    { semitones: 2, label: "2ª mayor" },
+    { semitones: 4, label: "3ª mayor" },
+    { semitones: 7, label: "5ª justa" },
+    { semitones: 12, label: "Octava" },
+  ];
+  const pickInterval = (indexOffset: number): EarQuestion => {
+    const chosen = intervalPool[(Math.floor(Math.random() * 4) + indexOffset) % 4];
+    const rootMidi = [60, 62, 64, 65][Math.floor(Math.random() * 4)];
+    return {
+      kind: "interval",
+      prompt: "Escucha las dos notas. ¿Qué intervalo escuchas?",
+      rootMidi,
+      semitones: chosen.semitones,
+      answer: String(chosen.semitones),
+      options: intervalPool.map((item) => ({
+        id: String(item.semitones),
+        label: item.label,
+      })),
+    };
+  };
+
+  const staffEntry =
+    STAFF_TREBLE_NOTES[Math.floor(Math.random() * STAFF_TREBLE_NOTES.length)];
+  const staffOptions = STAFF_TREBLE_NOTES.map((item) => ({
+    id: item.solfege,
+    label: item.solfege,
+  }));
+  const staffQ: EarQuestion = {
+    kind: "staff",
+    prompt: "Lee la nota en Clave de Sol (sin pistas).",
+    targetMidi: staffEntry.midi,
+    step: staffEntry.step,
+    answer: staffEntry.solfege,
+    options: staffOptions,
+  };
+
+  const extra =
+    Math.random() < 0.5
+      ? pickInterval(2)
+      : (() => {
+          const secondStaff =
+            STAFF_TREBLE_NOTES.filter((n) => n.midi !== staffEntry.midi)[
+              Math.floor(Math.random() * (STAFF_TREBLE_NOTES.length - 1))
+            ] ?? STAFF_TREBLE_NOTES[4];
+          return {
+            kind: "staff" as const,
+            prompt: "Lee esta nota en Clave de Sol.",
+            targetMidi: secondStaff.midi,
+            step: secondStaff.step,
+            answer: secondStaff.solfege,
+            options: staffOptions,
+          };
+        })();
+
+  return shuffle([colorQ, pickInterval(0), staffQ, extra]);
+}
+
+function buildHarmonyQuestions(): HarmonyQuestion[] {
+  return shuffle(HARMONY_BANK)
+    .slice(0, 3)
+    .map((item) => {
+      const def = CHORD_QUALITIES[item.quality];
+      return {
+        symbol: `${LETTERS[item.rootPc]}${def.short}`,
+        label: item.label,
+        rootPc: item.rootPc,
+        quality: item.quality,
+        pcs: def.intervals.map((step) => (item.rootPc + step) % 12),
+      };
+    });
+}
+
+function ExamTrebleStaff({ step }: { step: number }) {
+  const noteY = 96 - (step - 2) * 8;
+  const stemDown = step >= 6;
+  return (
+    <div className="flex justify-center rounded-2xl border border-[#E2E8F0] bg-[#FAFBFD] py-3">
+      <svg
+        viewBox="0 0 260 132"
+        className="h-[116px] w-[232px]"
+        role="img"
+        aria-label="Pentagrama en clave de sol"
+      >
+        {[32, 48, 64, 80, 96].map((y) => (
+          <line
+            key={y}
+            x1="18"
+            y1={y}
+            x2="242"
+            y2={y}
+            stroke="#94A3B8"
+            strokeWidth="1.5"
+          />
+        ))}
+        <text x="26" y="96" fontSize="74" fill="#0F172A" fontFamily="serif" aria-hidden>
+          𝄞
+        </text>
+        {step === 0 && (
+          <line x1="126" y1={noteY} x2="168" y2={noteY} stroke="#0F172A" strokeWidth="2" />
+        )}
+        <ellipse
+          cx="147"
+          cy={noteY}
+          rx="10"
+          ry="7.5"
+          transform={`rotate(-16 147 ${noteY})`}
+          fill="#2563EB"
+        />
+        <line
+          x1={stemDown ? 138 : 156}
+          y1={noteY}
+          x2={stemDown ? 138 : 156}
+          y2={stemDown ? noteY + 38 : noteY - 38}
+          stroke="#2563EB"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+export function ModuleExamRunner({
+  exam,
+  onClose,
+}: {
+  exam: ModuleExam;
+  onClose: () => void;
+}) {
+  const { recordCurriculumResult, notify } = useAcademy();
+  const audio = useAudioEngine();
+  const audioRef = useRef(audio);
+  audioRef.current = audio;
+
+  const calibration = useRhythmCalibration({ bpm: EXAM_RHYTHM_BPM });
+  const compensationRef = useRef(0);
+  compensationRef.current = rhythmCompensation(
+    calibration.stored,
+    calibration.latency,
+  ).seconds;
+
+  const [phase, setPhase] = useState<ExamPhase>("intro");
+  const [attempt, setAttempt] = useState(0);
+
+  // Block 1: Ear & Staff Reading
+  const [earQuestions, setEarQuestions] = useState<EarQuestion[]>(() =>
+    buildEarQuestions(),
+  );
+  const [earIndex, setEarIndex] = useState(0);
+  const [earHits, setEarHits] = useState(0);
+  const [earFeedback, setEarFeedback] = useState<{
+    choice: string;
+    correct: boolean;
+    rightLabel: string;
+  } | null>(null);
+
+  // Block 2: Unassisted Harmony
+  const [harmonyQuestions, setHarmonyQuestions] = useState<HarmonyQuestion[]>(() =>
+    buildHarmonyQuestions(),
+  );
+  const [harmonyIndex, setHarmonyIndex] = useState(0);
+  const [harmonyHits, setHarmonyHits] = useState(0);
+  const [pickedMidis, setPickedMidis] = useState<number[]>([]);
+  const [wrongMidi, setWrongMidi] = useState<number | null>(null);
+  const [harmonyFeedback, setHarmonyFeedback] = useState<string | null>(null);
+
+  // Block 3: Rhythm (2 clean bars)
+  const [rhythmState, setRhythmState] = useState<"ready" | "countin" | "play">(
+    "ready",
+  );
+  const [rhythmBarIndex, setRhythmBarIndex] = useState(0);
+  const [rhythmBeat, setRhythmBeat] = useState(0);
+  const [rhythmScore, setRhythmScore] = useState(0);
+  const [rhythmFlash, setRhythmFlash] = useState<string | null>(null);
+  const rhythmStartRef = useRef(0);
+  const rhythmExpectedRef = useRef<
+    Array<{ time: number; bar: number; judged: boolean }>
+  >([]);
+  const rhythmRafRef = useRef<number | null>(null);
+  const rhythmTimersRef = useRef<number[]>([]);
+
+  // Block 4: Live Real Keyboard Mission (C -> G -> Am -> F)
+  const [progIndex, setProgIndex] = useState(0);
+  const [screenMode, setScreenMode] = useState(false);
+  const [screenPicked, setScreenPicked] = useState<number[]>([]);
+  const [screenWrongMidi, setScreenWrongMidi] = useState<number | null>(null);
+  const [keyboardErrors, setKeyboardErrors] = useState(0);
+  const [keyboardScore, setKeyboardScore] = useState(0);
+  const cooldownUntilRef = useRef(0);
+
+  // Summary scores
+  const [earScore, setEarScore] = useState(0);
+  const [harmonyScore, setHarmonyScore] = useState(0);
+  const [savedResult, setSavedResult] = useState<{
+    overall: number;
+    passed: boolean;
+    stars: 1 | 2 | 3;
+    xp: number;
+  } | null>(null);
+
+  const listener = useLiveKeyboardListener({
+    mode: "poly",
+    enabled: phase === "keyboard" && !screenMode,
+  });
+
+  const timersRef = useRef<number[]>([]);
+  const firstButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+    for (const id of rhythmTimersRef.current) window.clearTimeout(id);
+    rhythmTimersRef.current = [];
+    if (rhythmRafRef.current !== null) {
+      cancelAnimationFrame(rhythmRafRef.current);
+      rhythmRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.dataset.lessonOpen = "true";
+    firstButtonRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimers();
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      delete document.documentElement.dataset.lessonOpen;
+    };
+  }, [clearTimers]);
+
+  const playEarPrompt = useCallback((question: EarQuestion) => {
+    if (question.kind === "color") {
+      const intervals = CHORD_QUALITIES[question.quality].intervals;
+      audioRef.current.playChord(
+        intervals.map((step) => question.rootMidi + step),
+        1.4,
+        0.75,
+      );
+    } else if (question.kind === "interval") {
+      audioRef.current.playNote(question.rootMidi, 0.85, 0.78);
+      const t = window.setTimeout(() => {
+        audioRef.current.playNote(
+          question.rootMidi + question.semitones,
+          1.1,
+          0.78,
+        );
+      }, 420);
+      timersRef.current.push(t);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "ear") return;
+    const q = earQuestions[earIndex];
+    if (!q || q.kind === "staff") return;
+    const t = window.setTimeout(() => playEarPrompt(q), 220);
+    return () => window.clearTimeout(t);
+  }, [phase, earIndex, earQuestions, playEarPrompt]);
+
+  const resetExam = useCallback(() => {
+    clearTimers();
+    listener.stopMic();
+    setEarQuestions(buildEarQuestions());
+    setEarIndex(0);
+    setEarHits(0);
+    setEarFeedback(null);
+    setEarScore(0);
+
+    setHarmonyQuestions(buildHarmonyQuestions());
+    setHarmonyIndex(0);
+    setHarmonyHits(0);
+    setPickedMidis([]);
+    setWrongMidi(null);
+    setHarmonyFeedback(null);
+    setHarmonyScore(0);
+
+    setRhythmState("ready");
+    setRhythmBarIndex(0);
+    setRhythmBeat(0);
+    setRhythmScore(0);
+    setRhythmFlash(null);
+
+    setProgIndex(0);
+    setScreenMode(false);
+    setScreenPicked([]);
+    setScreenWrongMidi(null);
+    setKeyboardErrors(0);
+    setKeyboardScore(0);
+    setSavedResult(null);
+    setAttempt((a) => a + 1);
+    setPhase("ear");
+  }, [clearTimers, listener]);
+
+  const answerEar = (choiceId: string) => {
+    if (earFeedback) return;
+    const q = earQuestions[earIndex];
+    if (!q) return;
+    const correct = choiceId === q.answer;
+    const nextHits = earHits + (correct ? 1 : 0);
+    if (correct) setEarHits(nextHits);
+    const rightLabel =
+      q.options.find((opt) => opt.id === q.answer)?.label ?? q.answer;
+    setEarFeedback({ choice: choiceId, correct, rightLabel });
+
+    const t = window.setTimeout(() => {
+      setEarFeedback(null);
+      if (earIndex + 1 < earQuestions.length) {
+        setEarIndex((i) => i + 1);
+      } else {
+        setEarScore(Math.round((nextHits / earQuestions.length) * 100));
+        setPhase("harmony");
+      }
+    }, 760);
+    timersRef.current.push(t);
+  };
+
+  const handleHarmonyKeyPress = (midi: number) => {
+    if (harmonyFeedback) return;
+    audioRef.current.playNote(midi, 1.0, 0.78);
+    if (pickedMidis.includes(midi)) {
+      setPickedMidis((prev) => prev.filter((m) => m !== midi));
+      return;
+    }
+
+    const next = [...pickedMidis, midi];
+    setPickedMidis(next);
+    if (next.length < 3) return;
+
+    const q = harmonyQuestions[harmonyIndex];
+    if (!q) return;
+    const pickedPcs = new Set(next.map(midiToPc));
+    const exactMatch =
+      pickedPcs.size === q.pcs.length && q.pcs.every((pc) => pickedPcs.has(pc));
+
+    const nextHits = harmonyHits + (exactMatch ? 1 : 0);
+    if (exactMatch) {
+      setHarmonyHits(nextHits);
+      audioRef.current.playChord(next, 1.1, 0.72);
+      setHarmonyFeedback(`Correcto · ${q.symbol}`);
+    } else {
+      setWrongMidi(midi);
+      const expectedNames = q.pcs.map((pc) => SOLFEGE[pc]).join(" - ");
+      setHarmonyFeedback(`Era ${q.symbol} (${expectedNames})`);
+    }
+
+    const t = window.setTimeout(() => {
+      setWrongMidi(null);
+      setPickedMidis([]);
+      setHarmonyFeedback(null);
+      if (harmonyIndex + 1 < harmonyQuestions.length) {
+        setHarmonyIndex((i) => i + 1);
+      } else {
+        setHarmonyScore(Math.round((nextHits / harmonyQuestions.length) * 100));
+        setPhase("rhythm");
+      }
+    }, 900);
+    timersRef.current.push(t);
+  };
+
+  const finishRhythm = useCallback(() => {
+    if (rhythmRafRef.current !== null) {
+      cancelAnimationFrame(rhythmRafRef.current);
+      rhythmRafRef.current = null;
+    }
+    const expected = rhythmExpectedRef.current;
+    const hits = expected.filter((h) => h.judged).length;
+    const pct = expected.length ? Math.round((hits / expected.length) * 100) : 0;
+    setRhythmScore(pct);
+    setRhythmState("ready");
+    setPhase("keyboard");
+  }, []);
+
+  const startRhythmBlock = useCallback(async () => {
+    clearTimers();
+    await audioRef.current.unlock();
+    const spb = 60 / EXAM_RHYTHM_BPM;
+    const startAt = audioRef.current.now() + 0.1;
+    const countInSec = 4 * spb;
+    const barSec = 4 * spb;
+
+    rhythmStartRef.current = startAt;
+    rhythmExpectedRef.current = [
+      ...EXAM_RHYTHM_BEATS[0].map((beat) => ({
+        time: countInSec + beat * spb,
+        bar: 0,
+        judged: false,
+      })),
+      ...EXAM_RHYTHM_BEATS[1].map((beat) => ({
+        time: countInSec + barSec + beat * spb,
+        bar: 1,
+        judged: false,
+      })),
+    ];
+
+    for (let b = 0; b < 4; b += 1) {
+      const when = startAt + b * spb;
+      const delay = Math.max(0, (when - audioRef.current.now()) * 1000 - 40);
+      rhythmTimersRef.current.push(
+        window.setTimeout(() => {
+          audioRef.current.playPercussion("click", {
+            accent: b === 0,
+            when,
+          });
+        }, delay),
+      );
+    }
+
+    // Metronome clicks across the 2 active bars
+    for (let bar = 0; bar < 2; bar += 1) {
+      for (let b = 0; b < 4; b += 1) {
+        const when = startAt + countInSec + bar * barSec + b * spb;
+        const delay = Math.max(0, (when - audioRef.current.now()) * 1000 - 40);
+        rhythmTimersRef.current.push(
+          window.setTimeout(() => {
+            audioRef.current.playPercussion("click", {
+              accent: b === 0,
+              when,
+            });
+          }, delay),
+        );
+      }
+    }
+
+    setRhythmState("countin");
+    setRhythmBarIndex(0);
+    setRhythmBeat(1);
+
+    const totalSec = countInSec + 2 * barSec + 0.25;
+    const loop = () => {
+      const elapsed = audioRef.current.now() - rhythmStartRef.current;
+      if (elapsed >= totalSec) {
+        finishRhythm();
+        return;
+      }
+      if (elapsed < countInSec) {
+        setRhythmState("countin");
+        setRhythmBeat(Math.min(4, Math.floor(elapsed / spb) + 1));
+      } else {
+        const activeElapsed = elapsed - countInSec;
+        const barIdx = activeElapsed >= barSec ? 1 : 0;
+        const barOffset = activeElapsed - barIdx * barSec;
+        setRhythmState("play");
+        setRhythmBarIndex(barIdx);
+        setRhythmBeat(Math.min(4, Math.floor(barOffset / spb) + 1));
+      }
+      rhythmRafRef.current = requestAnimationFrame(loop);
+    };
+    rhythmRafRef.current = requestAnimationFrame(loop);
+  }, [clearTimers, finishRhythm]);
+
+  const handleRhythmTap = useCallback(() => {
+    if (rhythmState !== "play" && rhythmState !== "countin") return;
+    const rawElapsed = audioRef.current.now() - rhythmStartRef.current;
+    const adjusted = rawElapsed - compensationRef.current;
+    audioRef.current.playPercussion("kick", { accent: true });
+
+    let bestIdx = -1;
+    let bestAbs = Infinity;
+    const list = rhythmExpectedRef.current;
+    for (let i = 0; i < list.length; i += 1) {
+      if (list[i].judged) continue;
+      const delta = adjusted - list[i].time;
+      if (delta >= -0.17 && delta <= 0.25) {
+        const abs = Math.abs(delta);
+        if (abs < bestAbs) {
+          bestAbs = abs;
+          bestIdx = i;
+        }
+      }
+    }
+
+    if (bestIdx >= 0) {
+      list[bestIdx].judged = true;
+      setRhythmFlash(bestAbs <= 0.08 ? "Exacto" : "Bien");
+    } else {
+      setRhythmFlash("Fuera de pulso");
+    }
+  }, [rhythmState]);
+
+  const finalizeExam = useCallback(
+    async (finalKeyboardScore: number) => {
+      listener.stopMic();
+      const overall = Math.round(
+        (earScore + harmonyScore + rhythmScore + finalKeyboardScore) / 4,
+      );
+      const passed = overall >= exam.passThreshold;
+      const stars = starsForAccuracy(overall);
+      setKeyboardScore(finalKeyboardScore);
+
+      if (passed) {
+        try {
+          const res = await recordCurriculumResult({
+            nodeId: exam.id,
+            stars,
+            accuracy: overall,
+          });
+          setSavedResult({
+            overall,
+            passed: true,
+            stars: res.stars as 1 | 2 | 3,
+            xp: res.xp,
+          });
+        } catch {
+          notify(
+            "Aprobaste el examen, pero no pudimos guardar ahora mismo.",
+            "warning",
+          );
+          setSavedResult({ overall, passed: true, stars, xp: exam.xp });
+        }
+      } else {
+        setSavedResult({ overall, passed: false, stars: 1, xp: 0 });
+      }
+      setPhase("result");
+    },
+    [
+      earScore,
+      exam.id,
+      exam.passThreshold,
+      exam.xp,
+      harmonyScore,
+      listener,
+      notify,
+      recordCurriculumResult,
+      rhythmScore,
+    ],
+  );
+
+  // Advance Block 4 automatically when live MIDI/mic confirms the target chord.
+  useEffect(() => {
+    if (phase !== "keyboard" || screenMode) return;
+    const target = PROGRESSION_TARGET[progIndex];
+    if (!target || !listener.liveChord) return;
+    if (performance.now() < cooldownUntilRef.current) return;
+
+    if (
+      listener.liveChord.rootPc === target.rootPc &&
+      listener.liveChord.quality === target.quality
+    ) {
+      cooldownUntilRef.current = performance.now() + 420;
+      listener.resetDetection();
+      if (progIndex + 1 < PROGRESSION_TARGET.length) {
+        setProgIndex((i) => i + 1);
+      } else {
+        void finalizeExam(100);
+      }
+    }
+  }, [finalizeExam, listener, phase, progIndex, screenMode]);
+
+  const handleScreenChordKey = (midi: number) => {
+    if (phase !== "keyboard" || !screenMode) return;
+    const target = PROGRESSION_TARGET[progIndex];
+    if (!target) return;
+
+    audioRef.current.playNote(midi, 0.9, 0.78);
+    if (screenPicked.includes(midi)) {
+      setScreenPicked((prev) => prev.filter((m) => m !== midi));
+      return;
+    }
+
+    const next = [...screenPicked, midi];
+    setScreenPicked(next);
+    if (next.length < 3) return;
+
+    const pcs = new Set(next.map(midiToPc));
+    const exact =
+      pcs.size === target.pcs.length && target.pcs.every((pc) => pcs.has(pc));
+
+    if (exact) {
+      audioRef.current.playChord(next, 0.9, 0.72);
+      const t = window.setTimeout(() => {
+        setScreenPicked([]);
+        if (progIndex + 1 < PROGRESSION_TARGET.length) {
+          setProgIndex((i) => i + 1);
+        } else {
+          const finalKb = Math.max(40, 100 - keyboardErrors * 15);
+          void finalizeExam(finalKb);
+        }
+      }, 360);
+      timersRef.current.push(t);
+    } else {
+      setScreenWrongMidi(midi);
+      setKeyboardErrors((e) => e + 1);
+      const t = window.setTimeout(() => {
+        setScreenWrongMidi(null);
+        setScreenPicked([]);
+      }, 460);
+      timersRef.current.push(t);
+    }
+  };
+
+  if (typeof document === "undefined") return null;
+
+  const progressPct =
+    phase === "intro"
+      ? 6
+      : phase === "ear"
+        ? 12 + ((earIndex + 1) / earQuestions.length) * 20
+        : phase === "harmony"
+          ? 34 + ((harmonyIndex + 1) / harmonyQuestions.length) * 22
+          : phase === "rhythm"
+            ? 68
+            : phase === "keyboard"
+              ? 76 + (progIndex / PROGRESSION_TARGET.length) * 22
+              : 100;
+
+  const blockLabel =
+    phase === "intro"
+      ? "Introducción"
+      : phase === "ear"
+        ? "Bloque 1 de 4 · Oído y Lectura"
+        : phase === "harmony"
+          ? "Bloque 2 de 4 · Armonía"
+          : phase === "rhythm"
+            ? "Bloque 3 de 4 · Pulso"
+            : phase === "keyboard"
+              ? "Bloque 4 de 4 · Teclado Real"
+              : "Resultado final";
+
+  const currentEar = earQuestions[earIndex];
+  const currentHarmony = harmonyQuestions[harmonyIndex];
+  const currentProg = PROGRESSION_TARGET[progIndex];
+
+  const liveHeardSymbol =
+    listener.liveChord?.chordSymbol ?? listener.candidateChord?.chordSymbol ?? null;
+
+  return createPortal(
+    <motion.div
+      key={attempt}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="lesson-sheet fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden overscroll-contain bg-[#F5F7FC]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={exam.title}
+    >
+      <div className="mx-auto min-h-dvh w-full max-w-[540px] px-5 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:px-7">
+        <header className="sticky top-0 z-20 mb-6 bg-[#F5F7FC]/90 pb-3 pt-1 backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <button
+              ref={firstButtonRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar examen"
+              className="grid h-10 w-10 flex-none place-items-center rounded-full border border-[#E2E8F0] bg-white text-[#5B6B82] shadow-sm transition-colors hover:text-[#0F172A]"
+            >
+              <X size={18} />
+            </button>
+            <div className="flex-1 space-y-1.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div
+                  className="h-full rounded-full bg-[#2563EB] transition-[width] duration-300"
+                  style={{ width: `${Math.round(progressPct)}%` }}
+                />
+              </div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B6B82]">
+                {blockLabel}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {phase === "intro" && (
+          <div className="space-y-5 rounded-3xl border border-amber-200 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-amber-700">
+              <Award size={14} />
+              Test de Consolidación · Nivel {exam.afterLevel}
+            </div>
+            <h1 className="font-display text-[26px] font-bold leading-tight text-[#0F172A]">
+              {exam.title}
+            </h1>
+            <p className="text-[14px] leading-relaxed text-[#5B6B82]">
+              Evaluación real sin pistas visuales ni teclas iluminadas. Necesitas{" "}
+              <strong className="text-[#0F172A]">{exam.passThreshold}%</strong>{" "}
+              para sellar el Módulo 1 y ganar{" "}
+              <strong className="text-[#2563EB]">+{exam.xp} XP</strong>.
+            </p>
+            <ul className="space-y-2 rounded-2xl bg-[#F5F7FC] p-4 text-[13px] font-medium text-[#0F172A]">
+              <li>1. Oído y Lectura en Clave de Sol (4 preguntas)</li>
+              <li>2. Construcción de acordes sin ayudas (3 acordes)</li>
+              <li>3. Control de pulso limpio (2 compases a {EXAM_RHYTHM_BPM} BPM)</li>
+              <li>4. Progresión C → G → Am → F en tu teclado real</li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => setPhase("ear")}
+              className="neu-button neu-button--primary w-full"
+            >
+              Comenzar examen
+            </button>
+          </div>
+        )}
+
+        {phase === "ear" && currentEar && (
+          <div className="space-y-5 rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B82]">
+              <span>
+                Pregunta {earIndex + 1} de {earQuestions.length}
+              </span>
+              <span className="text-[#2563EB]">{earHits} aciertos</span>
+            </div>
+
+            <h2 className="font-display text-[20px] font-bold text-[#0F172A]">
+              {currentEar.prompt}
+            </h2>
+
+            {currentEar.kind === "staff" ? (
+              <ExamTrebleStaff step={currentEar.step} />
+            ) : (
+              <div className="flex justify-center py-3">
+                <button
+                  type="button"
+                  onClick={() => playEarPrompt(currentEar)}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-5 py-3 text-[14px] font-semibold text-[#2563EB] transition-transform active:scale-95"
+                >
+                  <Volume2 size={18} />
+                  Volver a escuchar
+                </button>
+              </div>
+            )}
+
+            <div
+              className={cn(
+                "grid gap-2.5",
+                currentEar.options.length > 4 ? "grid-cols-4" : "grid-cols-2",
+              )}
+            >
+              {currentEar.options.map((opt) => {
+                const selected = earFeedback?.choice === opt.id;
+                const isAnswer = earFeedback && opt.id === currentEar.answer;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={Boolean(earFeedback)}
+                    onClick={() => answerEar(opt.id)}
+                    className={cn(
+                      "min-h-[48px] rounded-2xl border px-3 py-2.5 text-[14px] font-bold transition-colors",
+                      isAnswer
+                        ? "border-[#10B981] bg-emerald-50 text-[#047857]"
+                        : selected && !earFeedback?.correct
+                          ? "border-rose-300 bg-rose-50 text-rose-700"
+                          : "border-[#E2E8F0] bg-[#F5F7FC] text-[#0F172A] hover:border-[#2563EB]",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {earFeedback && (
+              <p
+                className={cn(
+                  "text-center text-[13px] font-semibold",
+                  earFeedback.correct ? "text-[#10B981]" : "text-rose-600",
+                )}
+              >
+                {earFeedback.correct
+                  ? "¡Correcto!"
+                  : `Incorrecto · Era ${earFeedback.rightLabel}`}
+              </p>
+            )}
+          </div>
+        )}
+
+        {phase === "harmony" && currentHarmony && (
+          <div className="space-y-5 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B82]">
+              <span>
+                Acorde {harmonyIndex + 1} de {harmonyQuestions.length}
+              </span>
+              <span className="text-[#2563EB]">Sin teclas guía</span>
+            </div>
+
+            <div className="text-center">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#5B6B82]">
+                Arma el acorde
+              </p>
+              <h2 className="mt-1 font-display text-[30px] font-bold text-[#0F172A]">
+                {currentHarmony.symbol}
+              </h2>
+              <p className="text-[13px] text-[#5B6B82]">
+                {currentHarmony.label} · Toca 3 notas distintas
+              </p>
+            </div>
+
+            <LessonKeyboard
+              startMidi={60}
+              endMidi={76}
+              highlighted={[]}
+              picked={pickedMidis}
+              wrongMidi={wrongMidi}
+              showLabels={false}
+              onPress={handleHarmonyKeyPress}
+            />
+
+            <p
+              className={cn(
+                "min-h-[20px] text-center text-[13px] font-semibold",
+                harmonyFeedback?.startsWith("Correcto")
+                  ? "text-[#10B981]"
+                  : harmonyFeedback
+                    ? "text-rose-600"
+                    : "text-[#5B6B82]",
+              )}
+            >
+              {harmonyFeedback ?? `${pickedMidis.length}/3 notas seleccionadas`}
+            </p>
+          </div>
+        )}
+
+        {phase === "rhythm" && (
+          <div className="space-y-6 rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="space-y-1">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
+                Pulso · {EXAM_RHYTHM_BPM} BPM
+              </p>
+              <h2 className="font-display text-[22px] font-bold text-[#0F172A]">
+                Mantén 2 compases limpios
+              </h2>
+              <p className="text-[13px] text-[#5B6B82]">
+                Compás 1 en negras (1–2–3–4) · Compás 2 con síncopa suave en el 2 y.
+              </p>
+            </div>
+
+            <div className="flex justify-center gap-3">
+              {[1, 2, 3, 4].map((num) => (
+                <div
+                  key={num}
+                  className={cn(
+                    "grid h-12 w-12 place-items-center rounded-2xl border text-[16px] font-bold transition-colors",
+                    rhythmBeat === num && rhythmState !== "ready"
+                      ? "border-[#2563EB] bg-[#2563EB] text-white"
+                      : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                  )}
+                >
+                  {num}
+                </div>
+              ))}
+            </div>
+
+            {rhythmState === "ready" ? (
+              <button
+                type="button"
+                onClick={() => void startRhythmBlock()}
+                className="neu-button neu-button--primary w-full gap-2"
+              >
+                <Play size={16} />
+                Iniciar 2 compases
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-[13px] font-semibold text-[#5B6B82]">
+                  {rhythmState === "countin"
+                    ? "Prepárate… cuenta 1, 2, 3, 4"
+                    : `Tu turno · Compás ${rhythmBarIndex + 1} de 2`}
+                </p>
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    handleRhythmTap();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      handleRhythmTap();
+                    }
+                  }}
+                  className="grid h-36 w-full select-none touch-manipulation place-items-center rounded-3xl bg-[#0B0F19] text-white shadow-lg active:scale-[0.98]"
+                >
+                  <span className="flex flex-col items-center gap-2">
+                    <Hand size={28} />
+                    <span className="text-[15px] font-bold">
+                      Toca aquí al pulso
+                    </span>
+                  </span>
+                </button>
+                <p className="min-h-[20px] text-[12px] font-semibold text-[#2563EB]">
+                  {rhythmFlash ?? "Escucha el metrónomo"}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {phase === "keyboard" && currentProg && (
+          <div className="space-y-5 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
+                  Misión en Teclado Real
+                </p>
+                <h2 className="font-display text-[20px] font-bold text-[#0F172A]">
+                  Toca C → G → Am → F
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F5F7FC] px-3 py-1 text-[11px] font-semibold text-[#5B6B82]">
+                {listener.inputSource === "midi" ? (
+                  <>
+                    <Usb size={12} className="text-[#10B981]" />
+                    MIDI USB
+                  </>
+                ) : listener.inputSource === "mic" ? (
+                  <>
+                    <Mic size={12} className="text-[#2563EB]" />
+                    Micrófono
+                  </>
+                ) : (
+                  <>
+                    <Piano size={12} className="text-[#5B6B82]" />
+                    En pantalla
+                  </>
+                )}
+              </span>
+            </div>
+
+            {/* 4-chord progression pills */}
+            <div className="grid grid-cols-4 gap-2">
+              {PROGRESSION_TARGET.map((item, idx) => {
+                const done = idx < progIndex;
+                const current = idx === progIndex;
+                return (
+                  <div
+                    key={item.symbol}
+                    className={cn(
+                      "flex flex-col items-center justify-center rounded-2xl border py-3 transition-colors",
+                      done
+                        ? "border-[#10B981] bg-emerald-50 text-[#047857]"
+                        : current
+                          ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB]"
+                          : "border-[#E2E8F0] bg-[#F5F7FC] text-[#94A3B8]",
+                    )}
+                  >
+                    <span className="flex items-center gap-1 font-display text-[18px] font-bold">
+                      {done && <Check size={14} />}
+                      {item.symbol}
+                    </span>
+                    <span className="text-[11px] font-medium">{item.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {!screenMode ? (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#DBEAFE] bg-[#EAF1FF]/70 p-4 text-center">
+                  <p className="text-[12px] font-semibold text-[#5B6B82]">
+                    Acorde actual: <strong className="text-[#0F172A]">{currentProg.symbol}</strong>
+                  </p>
+                  <p className="mt-1 font-display text-[18px] font-bold text-[#2563EB]">
+                    {listener.isListening
+                      ? `Escuchando: ${liveHeardSymbol ?? "toca el acorde…"}`
+                      : "Coloca tu celular en el atril del teclado"}
+                  </p>
+                  {listener.isListening && listener.inputSource === "mic" && (
+                    <div className="mx-auto mt-3 h-1.5 w-40 overflow-hidden rounded-full bg-white">
+                      <div
+                        className="h-full rounded-full bg-[#10B981] transition-[width] duration-75"
+                        style={{
+                          width: `${Math.round(listener.rmsLevel * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                  {listener.error && (
+                    <p className="mt-2 text-[12px] font-medium text-rose-600">
+                      {listener.error}
+                    </p>
+                  )}
+                </div>
+
+                {!listener.isListening && (
+                  <button
+                    type="button"
+                    onClick={() => void listener.startMic()}
+                    className="neu-button neu-button--primary w-full gap-2"
+                  >
+                    <Mic size={16} />
+                    Escuchar mi teclado
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    listener.setScreenMode();
+                    setScreenMode(true);
+                  }}
+                  className="w-full rounded-full border border-[#E2E8F0] bg-white px-4 py-2.5 text-[13px] font-semibold text-[#5B6B82] hover:text-[#0F172A]"
+                >
+                  No tengo teclado cerca / Usar piano en pantalla
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-center text-[13px] font-semibold text-[#5B6B82]">
+                  Arma <strong className="text-[#0F172A]">{currentProg.symbol}</strong>{" "}
+                  ({currentProg.label}) · {screenPicked.length}/3 notas
+                </p>
+                <LessonKeyboard
+                  startMidi={60}
+                  endMidi={76}
+                  highlighted={[]}
+                  picked={screenPicked}
+                  wrongMidi={screenWrongMidi}
+                  showLabels={false}
+                  onPress={handleScreenChordKey}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScreenMode(false);
+                    setScreenPicked([]);
+                  }}
+                  className="w-full text-center text-[12px] font-semibold text-[#2563EB] hover:underline"
+                >
+                  Volver a escuchar teclado real
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {phase === "result" && savedResult && (
+          <div className="space-y-5 rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#EAF1FF] text-[#2563EB]">
+              {savedResult.passed ? <Sparkles size={26} /> : <Award size={26} />}
+            </div>
+
+            <div>
+              <h2 className="font-display text-[26px] font-bold text-[#0F172A]">
+                {savedResult.passed
+                  ? "¡Módulo 1 consolidado!"
+                  : "Casi lo tienes"}
+              </h2>
+              <p className="mt-1 text-[14px] text-[#5B6B82]">
+                Puntuación total:{" "}
+                <strong className="text-[#0F172A]">{savedResult.overall}%</strong>{" "}
+                (mínimo {exam.passThreshold}%)
+              </p>
+            </div>
+
+            {savedResult.passed && (
+              <div className="flex flex-col items-center gap-2">
+                <Stars value={savedResult.stars} />
+                <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-[#10B981]">
+                  +{savedResult.xp} XP guardados
+                </span>
+              </div>
+            )}
+
+            {/* Breakdown by area so failed students see exactly what to reinforce */}
+            <div className="grid grid-cols-2 gap-2.5 text-left">
+              {[
+                { label: "Oído y Lectura", score: earScore },
+                { label: "Armonía", score: harmonyScore },
+                { label: "Pulso", score: rhythmScore },
+                { label: "Teclado real", score: keyboardScore },
+              ].map((area) => {
+                const weak = area.score < exam.passThreshold;
+                return (
+                  <div
+                    key={area.label}
+                    className={cn(
+                      "rounded-2xl border p-3",
+                      weak && !savedResult.passed
+                        ? "border-amber-300 bg-amber-50/70"
+                        : "border-[#E2E8F0] bg-[#F5F7FC]",
+                    )}
+                  >
+                    <p className="text-[11px] font-semibold text-[#5B6B82]">
+                      {area.label}
+                    </p>
+                    <p className="mt-0.5 font-display text-[18px] font-bold text-[#0F172A]">
+                      {area.score}%
+                    </p>
+                    {weak && !savedResult.passed && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Área por reforzar
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-1">
+              {!savedResult.passed && (
+                <button
+                  type="button"
+                  onClick={resetExam}
+                  className="neu-button neu-button--primary w-full gap-2"
+                >
+                  <RotateCcw size={16} />
+                  Reintentar examen
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className={cn(
+                  "w-full",
+                  savedResult.passed
+                    ? "neu-button neu-button--primary"
+                    : "rounded-full border border-[#E2E8F0] bg-white py-3 text-[14px] font-semibold text-[#5B6B82]",
+                )}
+              >
+                Volver al camino
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </motion.div>,
+    document.body,
+  );
+}

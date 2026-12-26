@@ -69,7 +69,10 @@ const skill = z.enum(["melody", "harmony", "rhythm"]);
 const branch = z.enum(["ritmo", "melodia", "armonia"]);
 const nodeId = z
   .string()
-  .regex(/^cur-(ritmo|melodia|armonia)-\d{1,2}$/, "Nodo de currículo no válido.");
+  .regex(
+    /^(cur-(ritmo|melodia|armonia)-\d{1,2}|exam-mod-\d{1,2})$/,
+    "Nodo de currículo no válido.",
+  );
 
 export const backupStudentSchema = z.object({
   id: studentId,

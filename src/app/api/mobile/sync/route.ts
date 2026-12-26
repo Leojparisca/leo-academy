@@ -4,7 +4,7 @@ import { getMobileStudentId, mobileAuthConfigured } from "@/server/auth/mobile-s
 import { getReadyDb } from "@/server/db/client";
 import { persistPractice } from "@/server/db/practice";
 import { curriculumProgress, xpLedger } from "@/server/db/schema";
-import { CURRICULUM_BY_ID } from "@/data/curriculum";
+import { getCurriculumOrExamMeta } from "@/data/curriculum";
 import { xpRowId } from "@/lib/sync-keys";
 
 const practiceSchema = z.object({
@@ -25,7 +25,9 @@ const xpSchema = z.object({
 // canonical; repeated events take monotonic maxima and never create duplicates.
 const curriculumSchema = z.object({
   type: z.literal("curriculum"), clientId: z.string().min(8).max(80),
-  nodeId: z.string().regex(/^cur-(ritmo|melodia|armonia)-[1-5]$/),
+  nodeId: z
+    .string()
+    .regex(/^(cur-(ritmo|melodia|armonia)-[1-5]|exam-mod-\d{1,2})$/),
   stars: z.number().int().min(1).max(3), accuracy: z.number().int().min(0).max(100),
   updatedAt: z.string().min(8).max(40),
 }).strict();
@@ -103,7 +105,7 @@ export async function POST(request: Request) {
         accepted.push(event.clientId);
       }
       for (const event of curriculumEvents) {
-        const node = CURRICULUM_BY_ID.get(event.nodeId);
+        const node = getCurriculumOrExamMeta(event.nodeId);
         if (!node) { refused.push({ clientId: event.clientId, reason: "unknown_curriculum_node" }); continue; }
         await tx.insert(curriculumProgress).values({
           id: `curriculum_${studentId}_${node.id}`, studentId, nodeId: node.id,

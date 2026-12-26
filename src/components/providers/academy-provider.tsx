@@ -61,7 +61,11 @@ import {
 import { syncLiveProgressAction } from "@/server/actions/live";
 import { fetchClassroomRosterAction } from "@/server/actions/student-auth";
 import { syncBackupAction } from "@/server/actions/sync";
-import { getCurriculumNode, xpForNode } from "@/data/curriculum";
+import {
+  getCurriculumNode,
+  getCurriculumOrExamMeta,
+  xpForNode,
+} from "@/data/curriculum";
 import { clamp, uid } from "@/lib/utils";
 
 export type NoticeTone = "info" | "success" | "warning";
@@ -963,8 +967,8 @@ export function AcademyProvider({
   const recordCurriculumResult = useCallback(
     async ({ nodeId, stars, accuracy }: CurriculumResultInput) => {
       if (!activeStudent) return { stars, accuracy, xp: 0 };
-      const node = getCurriculumNode(nodeId);
-      if (!node) {
+      const entry = getCurriculumOrExamMeta(nodeId);
+      if (!entry) {
         notify(
           "No encontramos esa lección en el mapa. No se guardó nada.",
           "warning",
@@ -972,15 +976,16 @@ export function AcademyProvider({
         return { stars, accuracy, xp: 0 };
       }
       const skill: Skill =
-        node.branch === "ritmo"
+        entry.branch === "ritmo"
           ? "rhythm"
-          : node.branch === "melodia"
+          : entry.branch === "melodia"
             ? "melody"
             : "harmony";
-      const xp = xpForNode(node, stars);
+      const node = getCurriculumNode(nodeId);
+      const xp = node ? xpForNode(node, stars) : entry.xp;
       const saved = await saveCurriculumResult({
         studentId: activeStudent.id,
-        node,
+        node: entry,
         stars,
         accuracy,
         xp,
@@ -1000,7 +1005,7 @@ export function AcademyProvider({
       });
 
       await loadLocalSnapshot(activeStudent.id);
-      sendLiveEvent(skill, accuracy, node.title, clientId);
+      sendLiveEvent(skill, accuracy, entry.title, clientId);
 
       let syncedNow = false;
       if (!offlineMode && navigator.onLine) {
@@ -1033,8 +1038,8 @@ export function AcademyProvider({
         offlineMode || (typeof navigator !== "undefined" && !navigator.onLine);
       notify(
         offline
-          ? `${node.title} sellado · +${xp} XP. Guardado aquí. Se enviará cuando vuelva el internet.`
-          : `${node.title} sellado · +${xp} XP · ${saved.stars} ${
+          ? `${entry.title} sellado · +${xp} XP. Guardado aquí. Se enviará cuando vuelva el internet.`
+          : `${entry.title} sellado · +${xp} XP · ${saved.stars} ${
               saved.stars === 1 ? "estrella" : "estrellas"
             }.`,
         offline ? "warning" : "success",
