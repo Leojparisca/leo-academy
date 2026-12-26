@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, Gamepad2, X } from "lucide-react";
+import { ArrowRight, Gamepad2, Play, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -18,16 +18,16 @@ import {
 
 const GAME_BRIDGE: Record<BranchId, { gameId: string; label: string }> = {
   ritmo: {
-    gameId: "ritmo",
-    label: "Probar este pulso en Groove Pad Dual",
+    gameId: "pulso",
+    label: "Practicar este pulso en Pulso Neón",
   },
   melodia: {
-    gameId: "melodia",
-    label: "Entrenar oído en Cazador de Intervalos",
+    gameId: "teclas",
+    label: "Llevar tu oído a Teclas de Fuego 3D",
   },
   armonia: {
-    gameId: "armonia",
-    label: "Construir acordes en Arquitecto",
+    gameId: "teclas",
+    label: "Tocar canciones en Teclas de Fuego 3D",
   },
 };
 
@@ -39,6 +39,8 @@ export function LessonRunner({
   onClose: () => void;
 }) {
   const { recordCurriculumResult, notify } = useAcademy();
+  const [introDone, setIntroDone] = useState(false);
+  const [drillPct, setDrillPct] = useState(0);
   const [reto, setReto] = useState<{ result: GameResult; xp: number } | null>(
     null,
   );
@@ -108,6 +110,7 @@ export function LessonRunner({
         stars,
         accuracy,
       });
+      setDrillPct(100);
       setReto({
         result: {
           game:
@@ -134,7 +137,8 @@ export function LessonRunner({
 
   if (typeof document === "undefined") return null;
 
-  const progressPct = reto ? 100 : 50;
+  const progressPct = reto ? 100 : !introDone ? 12 : Math.max(18, Math.min(96, drillPct));
+  const keyStep = node.steps.find((s) => s.kind === "comprender") ?? node.steps[0];
 
   return createPortal(
     <motion.div
@@ -160,42 +164,93 @@ export function LessonRunner({
               <X size={16} />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="h-[4px] w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                 <div
                   className="h-full rounded-full bg-[#2563EB] transition-[width] duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
               <p className="mt-1.5 truncate text-[12px] font-semibold text-[#5B6B82]">
-                {node.title} · {branch.label}
+                Nivel {node.level} · {branch.label} · {node.title}
               </p>
             </div>
           </div>
         </header>
 
         <div className="mt-4">
-          {!reto && node.branch === "ritmo" && node.drill.kind === "rhythm" && (
+          {/* 5-second Concept Micro-Capsule so the student understands WHY before tapping */}
+          {!reto && !introDone && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-[0_12px_34px_rgba(15,23,42,0.06)]"
+            >
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF1FF] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                <Sparkles size={12} />
+                Nivel {node.level} · {branch.label}
+              </span>
+              <h2 className="mt-3 font-display text-[24px] font-bold leading-tight text-[#0F172A]">
+                {node.title}
+              </h2>
+              <p className="mt-1 text-[13px] font-medium text-[#5B6B82]">
+                {node.subtitle}
+              </p>
+
+              <div className="mt-4 rounded-2xl border border-[#DBEAFE] bg-[#F5F9FF] p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                  Idea clave
+                </p>
+                <p className="mt-1 text-[14px] leading-relaxed text-[#0F172A]">
+                  {node.concept}
+                </p>
+                {keyStep && (
+                  <p className="mt-2 text-[12px] font-semibold text-[#5B6B82]">
+                    💡 {keyStep.cue}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIntroDone(true);
+                  setDrillPct(20);
+                }}
+                className="neu-button neu-button--primary mt-5 h-12 w-full text-[14px]"
+              >
+                <Play size={15} fill="currentColor" />
+                Entendido, ¡a practicar!
+              </button>
+            </motion.div>
+          )}
+
+          {!reto && introDone && node.branch === "ritmo" && node.drill.kind === "rhythm" && (
             <RhythmCallResponse
               key={`rhythm-${attemptKey}`}
               drill={node.drill}
+              onProgress={setDrillPct}
               onComplete={handleGuidedComplete}
             />
           )}
           {!reto &&
+            introDone &&
             node.branch === "melodia" &&
             node.drill.kind === "melody" && (
               <MelodyGuided
                 key={`melody-${attemptKey}`}
                 drill={node.drill}
+                onProgress={setDrillPct}
                 onComplete={handleGuidedComplete}
               />
             )}
           {!reto &&
+            introDone &&
             node.branch === "armonia" &&
             node.drill.kind === "harmony" && (
               <HarmonyGuided
                 key={`harmony-${attemptKey}`}
                 drill={node.drill}
+                onProgress={setDrillPct}
                 onComplete={handleGuidedComplete}
               />
             )}
@@ -241,6 +296,7 @@ export function LessonRunner({
                 type="button"
                 onClick={() => {
                   setReto(null);
+                  setDrillPct(20);
                   setAttemptKey((k) => k + 1);
                 }}
                 className="mt-3 text-[12px] font-semibold text-[#5B6B82] hover:text-[#0F172A]"

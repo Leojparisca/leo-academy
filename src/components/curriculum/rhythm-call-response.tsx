@@ -36,9 +36,11 @@ type Feedback = { id: number; label: string; tone: "ok" | "soft" } | null;
 export function RhythmCallResponse({
   drill,
   onComplete,
+  onProgress,
 }: {
   drill: RhythmDrill;
   onComplete: (stars: 1 | 2 | 3, accuracy: number) => void;
+  onProgress?: (pct: number) => void;
 }) {
   const audio = useAudioEngine();
   const audioRef = useRef(audio);
@@ -187,12 +189,14 @@ export function RhythmCallResponse({
         next[index] = true;
         return next;
       });
+      onProgress?.(Math.round(((index + 1) / BARS) * 100));
       if (index === BARS - 1) {
         completedRef.current = true;
         clearTimers();
         setPhase("idle");
         phaseRef.current = "idle";
-        showFeedback("Práctica completada · sin nota", "soft");
+        showFeedback("¡Práctica completada!", "ok");
+        after(850, () => onComplete(1, 70));
         return;
       }
       showFeedback("Sigue el pulso", "soft");
@@ -225,6 +229,7 @@ export function RhythmCallResponse({
       next[index] = true;
       return next;
     });
+    onProgress?.(Math.round(((index + 1) / BARS) * 100));
 
     if (index === BARS - 1) {
       completedRef.current = true;
@@ -457,6 +462,7 @@ export function RhythmCallResponse({
       audioRef.current.getLatency(),
     );
     setLit([false, false, false, false]);
+    onProgress?.(0);
     setBar(0);
     setFeedback(null);
     runBarRef.current(0);
@@ -561,26 +567,50 @@ export function RhythmCallResponse({
         ))}
       </div>
 
-      {/* Clear 4-beat indicator 1 · 2 · 3 · 4 */}
-      <div className="flex items-center justify-center gap-4 pt-3 pb-1">
+      {/* Clear 4-beat indicator 1 · 2 · 3 · 4 with rhythmic figure glyph */}
+      <div className="flex items-center justify-center gap-4 pt-2 pb-1">
         {[1, 2, 3, 4].map((num, index) => {
           const activeBeat = phase !== "idle" && beat === index;
+          const hasOn = uniqueHitTimes.some((t) => Math.abs(t - index) < 0.08);
+          const hasOff = uniqueHitTimes.some(
+            (t) => t > index + 0.15 && t < index + 0.92,
+          );
+          const glyph =
+            hasOn && hasOff
+              ? "♫"
+              : hasOn
+                ? "♩"
+                : hasOff
+                  ? "𝄽♪"
+                  : "𝄽";
           return (
-            <motion.span
-              key={num}
-              animate={activeBeat ? { scale: 1.12 } : { scale: 1 }}
-              transition={{ duration: 0.14 }}
-              className={cn(
-                "grid h-14 w-14 place-items-center rounded-full border text-[20px] font-bold tabular-nums transition-colors",
-                activeBeat
-                  ? yourTurn
-                    ? "border-[#0B0F19] bg-[#0B0F19] text-white"
-                    : "border-[#2563EB] bg-[#2563EB] text-white"
-                  : "border-[#E2E8F0] bg-white text-[#5B6B82]",
-              )}
-            >
-              {num}
-            </motion.span>
+            <div key={num} className="flex flex-col items-center gap-1">
+              <span
+                className={cn(
+                  "text-[15px] leading-none font-semibold",
+                  !hasOn && !hasOff ? "text-[#94A3B8]" : "text-[#2563EB]",
+                )}
+                aria-hidden
+              >
+                {glyph}
+              </span>
+              <motion.span
+                animate={activeBeat ? { scale: 1.12 } : { scale: 1 }}
+                transition={{ duration: 0.14 }}
+                className={cn(
+                  "grid h-14 w-14 place-items-center rounded-full border text-[20px] font-bold tabular-nums transition-colors",
+                  activeBeat
+                    ? yourTurn
+                      ? "border-[#0B0F19] bg-[#0B0F19] text-white"
+                      : "border-[#2563EB] bg-[#2563EB] text-white"
+                    : !hasOn && !hasOff
+                      ? "border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-[#94A3B8]"
+                      : "border-[#E2E8F0] bg-white text-[#5B6B82]",
+                )}
+              >
+                {num}
+              </motion.span>
+            </div>
           );
         })}
       </div>

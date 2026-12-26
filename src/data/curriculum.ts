@@ -1,9 +1,9 @@
 /**
- * Leo Academy — Phase 3 curriculum.
+ * Leo Academy — Restructured 5-level music curriculum.
  *
- * A synchronized tree: five thresholds, three branches. Every level crosses
- * Ritmo, Melodía and Armonía at the same time, and each node opens only when
- * the three branches of the previous threshold are sealed.
+ * Keeps the exact 15 node IDs (cur-<branch>-<1..5>) so existing student
+ * progress in Turso/Dexie stays 100% intact while fixing the pedagogical
+ * ladder from zero-theory basics to real pop/worship songs and 7th chords.
  *
  * Client-safe: no server code, no secrets.
  */
@@ -25,7 +25,7 @@ export type RhythmDrill = {
 
 export type MelodyDrill = {
   kind: "melody";
-  mode: "direction" | "interval" | "read";
+  mode: "direction" | "scale" | "interval" | "read";
   intervals: number[];
   rounds: number;
   baseMidi: number;
@@ -34,7 +34,7 @@ export type MelodyDrill = {
 
 export type HarmonyDrill = {
   kind: "harmony";
-  mode: "build" | "color" | "progression";
+  mode: "build" | "color" | "progression" | "inversion";
   qualities: ChordQuality[];
   roots: number[];
   rounds: number;
@@ -87,28 +87,28 @@ export const BRANCHES: Record<
     id: "ritmo",
     label: "Ritmo",
     short: "RIT",
-    tagline: "El pulso que sostiene todo",
+    tagline: "El pulso que sostiene toda canción",
     color: "#F2B45C",
     glow: "rgba(242, 180, 92, 0.34)",
-    game: "Groove Pad Dual",
+    game: "Pulso Neón",
   },
   melodia: {
     id: "melodia",
     label: "Melodía",
     short: "MEL",
-    tagline: "La línea que cuenta historias",
+    tagline: "El oído, el teclado y la lectura",
     color: "#38BDF8",
     glow: "rgba(56, 189, 248, 0.34)",
-    game: "Cazador de Intervalos",
+    game: "Teclas de Fuego",
   },
   armonia: {
     id: "armonia",
     label: "Armonía",
     short: "ARM",
-    tagline: "El color que abraza la línea",
+    tagline: "Los acordes que acompañan tu música",
     color: "#9DB5FF",
     glow: "rgba(157, 181, 255, 0.34)",
-    game: "Arquitecto de Acordes",
+    game: "Teclas de Fuego",
   },
 };
 
@@ -117,33 +117,33 @@ export const BRANCH_ORDER: BranchId[] = ["ritmo", "melodia", "armonia"];
 export const CURRICULUM_TIERS: CurriculumTier[] = [
   {
     level: 1,
-    title: "Fundamentos",
-    subtitle: "El cuerpo, el pulso y las primeras tres notas",
-    minutes: 12,
+    title: "Primeros Pasos",
+    subtitle: "Pulso estable, dirección y acordes alegre vs. triste",
+    minutes: 10,
   },
   {
     level: 2,
-    title: "Contraste",
-    subtitle: "Subdivisión, intervalos y el color menor",
+    title: "El Mapa del Piano",
+    subtitle: "Corcheas, teclas negras, escala mayor y cifrado C–G–Am–F",
     minutes: 14,
   },
   {
     level: 3,
-    title: "Síncopa y tensión",
-    subtitle: "Acentos fuera del tiempo, disminuidos y Sus4",
+    title: "Canciones Reales",
+    subtitle: "Silencios, oído de intervalos y tu primera progresión",
     minutes: 16,
   },
   {
     level: 4,
-    title: "Silencio y séptima",
-    subtitle: "El aire entre golpes y las cuatro voces",
+    title: "Sonido Profesional",
+    subtitle: "Síncopa, lectura en clave de sol, inversiones y Sus4",
     minutes: 18,
   },
   {
     level: 5,
-    title: "Dominio de Acordes con 7ma y Enlaces",
-    subtitle: "I–V–vi–IV, séptimas y conducción de voces",
-    minutes: 22,
+    title: "Nivel Escenario",
+    subtitle: "Groove completo, oído pro y séptimas de estudio",
+    minutes: 20,
   },
 ];
 
@@ -160,7 +160,7 @@ export const CHORD_QUALITIES: Record<
 > = {
   maj: {
     label: "Mayor",
-    short: "maj",
+    short: "",
     intervals: [0, 4, 7],
     emotion: "alegre",
     formula: "0 · 4 · 7",
@@ -191,7 +191,7 @@ export const CHORD_QUALITIES: Record<
     glyph: "◌",
   },
   maj7: {
-    label: "Mayor séptima",
+    label: "Mayor 7",
     short: "maj7",
     intervals: [0, 4, 7, 11],
     emotion: "alegre",
@@ -199,7 +199,7 @@ export const CHORD_QUALITIES: Record<
     glyph: "✦",
   },
   m7: {
-    label: "Menor séptima",
+    label: "Menor 7",
     short: "m7",
     intervals: [0, 3, 7, 10],
     emotion: "melancólico",
@@ -207,7 +207,7 @@ export const CHORD_QUALITIES: Record<
     glyph: "☾",
   },
   dom7: {
-    label: "Séptima dominante",
+    label: "Dominante 7",
     short: "7",
     intervals: [0, 4, 7, 10],
     emotion: "tenso",
@@ -224,25 +224,25 @@ export const EMOTION_META: Record<
     label: "Alegre",
     glyph: "☀",
     color: "#F2B45C",
-    copy: "Luz, apertura, ganas de avanzar.",
+    copy: "Luminoso, abierto, con energía.",
   },
   melancólico: {
-    label: "Melancólico",
+    label: "Triste / Melancólico",
     glyph: "☂",
     color: "#7C9CFF",
-    copy: "Una habitación azul, íntima.",
+    copy: "Íntimo, emotivo, reflexivo.",
   },
   tenso: {
     label: "Tenso",
     glyph: "⚡",
     color: "#FB7185",
-    copy: "Algo pide resolverse ya.",
+    copy: "Pide resolverse al siguiente acorde.",
   },
   suspendido: {
     label: "Suspendido",
     glyph: "◌",
     color: "#38BDF8",
-    copy: "El aire queda en suspenso.",
+    copy: "Flota en el aire antes de descansar.",
   },
 };
 
@@ -310,42 +310,22 @@ const node = (
 });
 
 export const CURRICULUM_NODES: CurriculumNode[] = [
-  /* ------------------------------------------------------------------ LEVEL 1 */
+  /* ================================================================== LEVEL 1 */
   node(
     "ritmo",
     1,
-    "El latido",
-    "Negras que caminan · 72 BPM",
-    "Pulso estable",
-    12,
+    "El latido (Negras)",
+    "Pulso constante · 76 BPM",
+    "Cada negra dura 1 pulso exacto: 1 · 2 · 3 · 4 sin adelantarte.",
+    10,
     120,
     [
-      step(
-        "sentir",
-        "El cuerpo primero",
-        "Camina en el sitio y toca el pulso con una mano distinta en cada tiempo.",
-        "1 · 2 · 3 · 4, sin prisa.",
-      ),
-      step(
-        "escuchar",
-        "Pulso sin adorno",
-        "Escucha cuatro golpes. ¿Son iguales o alguno corre?",
-        "El pulso no se adelanta.",
-      ),
-      step(
-        "comprender",
-        "La negra es un paso",
-        "Cada huella del carril equivale a un paso. Toca el carril para encender los cuatro.",
-        "Negra = 1 tiempo.",
-      ),
-      step(
-        "reto",
-        "Enciende el groove",
-        "Percute las cuatro negras alternando mano izquierda y derecha.",
-        "Perfecto < 35 ms · Bueno < 80 ms.",
-      ),
+      step("sentir", "El cuerpo primero", "Marca el pulso con el pie como un reloj tranquilo.", "1 · 2 · 3 · 4 constante."),
+      step("escuchar", "Escucha los 4 golpes", "Fíjate en el espacio idéntico entre cada golpe.", "El pulso no corre."),
+      step("comprender", "La negra = 1 tiempo", "Cada círculo del compás representa una negra (♩).", "4 negras llenan un compás."),
+      step("reto", "Sostén el latido", "Responde 4 compases seguidos manteniendo el tiempo firme.", "Escucha primero, responde después."),
     ],
-    rhythm(72, "Negras alternadas", [
+    rhythm(76, "Negras constantes", [
       { at: 0, hand: "left" },
       { at: 1, hand: "right" },
       { at: 2, hand: "left" },
@@ -355,110 +335,50 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
   node(
     "melodia",
     1,
-    "Arriba o abajo",
-    "Contorno y dirección",
-    "Dirección melódica",
-    12,
+    "Teclado y dirección",
+    "¿La nota sube o baja?",
+    "Antes de leer nombres, tu oído reconoce si una melodía sube hacia la derecha o baja hacia la izquierda.",
+    10,
     120,
     [
-      step(
-        "sentir",
-        "La mano dibuja",
-        "Canta una sílaba y sube la mano cuando la nota suba; bájala cuando baje.",
-        "El oído sigue al gesto.",
-      ),
-      step(
-        "escuchar",
-        "Dos notas, una dirección",
-        "Escucha la nota base y la nota objetivo. ¿La segunda sube o baja?",
-        "No busques el nombre todavía.",
-      ),
-      step(
-        "comprender",
-        "La escalera",
-        "Toca cada peldaño para oír cómo crece el intervalo desde la nota base.",
-        "2ª · 3ª · 5ª · octava.",
-      ),
-      step(
-        "reto",
-        "Cazador de dirección",
-        "Ocho pares de notas. Responde si la segunda sube o baja.",
-        "Velocidad sin adivinar.",
-      ),
+      step("sentir", "Hacia arriba o abajo", "En el piano, la derecha suena más aguda y la izquierda más grave.", "Derecha = agudo · Izquierda = grave."),
+      step("escuchar", "Dos notas seguidas", "Escucha el par de notas y decide al instante si la segunda subió o bajó.", "Confía en tu oído."),
+      step("comprender", "Contorno melódico", "Toda canción se construye combinando subidas y bajadas.", "Sube (↑) vs. Baja (↓)."),
+      step("reto", "Entrena tu dirección", "Identifica 6 pares de notas seguidos sin adivinar.", "Puedes repetir el audio si dudas."),
     ],
-    melody("direction", [2, 3, 4, 5, 7, 12], 8, 60, "Dirección"),
+    melody("direction", [2, 4, 5, 7, 12], 6, 60, "Dirección melódica"),
   ),
   node(
     "armonia",
     1,
-    "Tres notas, un color",
-    "Mayor vs. menor",
-    "Tríadas básicas",
-    12,
+    "Alegre vs. Triste",
+    "Acorde Mayor y Menor (C vs Cm)",
+    "Una sola tecla cambia toda la emoción: bajar la nota del medio 1 semitono convierte un acorde alegre (Mayor) en triste (Menor).",
+    10,
     120,
     [
-      step(
-        "sentir",
-        "Canta la tercera",
-        "Sostén la raíz y canta la nota del medio: la que decide el color.",
-        "Mayor sonríe; menor mira al suelo.",
-      ),
-      step(
-        "escuchar",
-        "Sol o lluvia",
-        "Escucha un acorde. ¿Suena alegre o melancólico?",
-        "El color llega antes que el nombre.",
-      ),
-      step(
-        "comprender",
-        "Cuenta semitonos",
-        "Construye Do mayor y luego Do menor. Solo cambia la tercera: 4→3 semitonos.",
-        "0 · 4 · 7 vs. 0 · 3 · 7.",
-      ),
-      step(
-        "reto",
-        "Arquitecto principiante",
-        "Construye tríadas mayores y menores contando semitonos.",
-        "Raíz, tercera, quinta.",
-      ),
+      step("sentir", "Emoción primero", "Mayor suena luminoso y abierto; Menor suena íntimo y nostálgico.", "Solo cambia la nota del medio."),
+      step("escuchar", "Oído emocional", "Escucha 4 acordes y distingue si suenan alegres o tristes.", "Sol vs. Lluvia."),
+      step("comprender", "El semitono mágico", "Do Mayor usa Mi (tecla blanca); Do menor baja a Mi♭ (tecla negra).", "0·4·7 vs 0·3·7."),
+      step("reto", "Construye ambos", "Arma Do Mayor y Do menor en el piano con teclas negras.", "Siente el cambio al instante."),
     ],
-    harmony("build", ["maj", "min"], [0, 2, 5, 7, 9], 5, "Mayor y menor"),
+    harmony("color", ["maj", "min"], [0, 5, 7], 4, "Mayor vs. menor"),
   ),
 
-  /* ------------------------------------------------------------------ LEVEL 2 */
+  /* ================================================================== LEVEL 2 */
   node(
     "ritmo",
     2,
     "Corcheas que corren",
-    "Subdivisión binaria · 84 BPM",
-    "Corcheas",
+    "Doble pulso (ta-ka) · 84 BPM",
+    "Una corchea (♫) parte cada tiempo en dos mitades exactas: dos golpes por cada paso del pie.",
     14,
     150,
     [
-      step(
-        "sentir",
-        "Dos pasos por tiempo",
-        "Di «ta-ka» en cada tiempo mientras caminas. El pie sigue marcando la negra.",
-        "Ta-ka · ta-ka · ta-ka · ta-ka.",
-      ),
-      step(
-        "escuchar",
-        "Negra o corchea",
-        "Escucha el patrón: ¿hay uno o dos golpes dentro de cada tiempo?",
-        "La corchea parte el tiempo en dos.",
-      ),
-      step(
-        "comprender",
-        "El reloj partido",
-        "Toca los ocho puntos del carril. Cada pareja comparte un mismo tiempo.",
-        "8 corcheas = 4 negras.",
-      ),
-      step(
-        "reto",
-        "Doble densidad",
-        "Percute ocho corcheas alternando manos sin perder el pulso.",
-        "Mano firme, muñeca suelta.",
-      ),
+      step("sentir", "Dos sílabas por tiempo", "Di «ta-ka» en cada tiempo mientras tu pie marca la negra.", "Ta-ka · ta-ka · ta-ka · ta-ka."),
+      step("escuchar", "Doble densidad", "Escucha los 8 golpes parejos dentro de 4 tiempos.", "Parejo, sin atropellar."),
+      step("comprender", "8 corcheas = 4 negras", "Cada pareja de corcheas cabe en el mismo tiempo que una negra.", "♫ = 2 golpes por tiempo."),
+      step("reto", "Corcheas limpias", "Repite 4 compases de corcheas parejas a 84 BPM.", "Muñeca relajada."),
     ],
     rhythm(84, "Corcheas continuas", [
       { at: 0, hand: "left" },
@@ -474,112 +394,131 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
   node(
     "melodia",
     2,
-    "La tercera que habla",
-    "2ª, 3ª y 5ª",
-    "Intervalos",
+    "Teclas negras y Escala Mayor",
+    "Tonos, semitonos y sostenidos (#)",
+    "La escala mayor siempre sigue la misma fórmula de saltos (T–T–S–T–T–T–S). Por eso en Sol Mayor aparece tu primera tecla negra: Fa#.",
     14,
     150,
     [
-      step(
-        "sentir",
-        "Dos canciones",
-        "Canta una 3ª mayor y una 3ª menor. La distancia cambia el carácter.",
-        "Amplia vs. estrecha.",
-      ),
-      step(
-        "escuchar",
-        "Nombre del intervalo",
-        "Escucha dos notas y elige: 2ª, 3ª o 5ª.",
-        "Cuenta los pasos de la escala.",
-      ),
-      step(
-        "comprender",
-        "Escalera de intervalos",
-        "Toca cada peldaño: la distancia en semitonos se ilumina.",
-        "2ª = 2 · 3ª = 4 · 5ª = 7.",
-      ),
-      step(
-        "reto",
-        "Cazador de intervalos",
-        "Ocho intervalos ascendentes y descendentes.",
-        "2ª, 3ª y 5ª justa.",
-      ),
+      step("sentir", "Sube la escalera", "Escucha cómo la escala mayor suena completa y resuelta al llegar arriba.", "Do–Re–Mi–Fa–Sol–La–Si–Do."),
+      step("escuchar", "Tono vs. Semitono", "Un semitono es la tecla vecina inmediata (blanca o negra); un tono salta una tecla.", "Fórmula: T–T–S–T–T–T–S."),
+      step("comprender", "¿Para qué sirven las negras?", "Cuando cambias de tonalidad (como Sol Mayor), necesitas Fa# para mantener el mismo sonido.", "Fa# es la tecla negra después de Fa."),
+      step("reto", "Toca Do y Sol Mayor", "Toca primero Do Mayor y luego Sol Mayor usando Fa#.", "La fórmula nunca cambia."),
     ],
-    melody("interval", [2, 4, 7], 8, 62, "2ª · 3ª · 5ª"),
+    melody("scale", [0, 2, 4, 5, 7, 9, 11, 12], 2, 60, "Escalas de Do y Sol"),
   ),
   node(
     "armonia",
     2,
-    "Luz y sombra",
-    "Tríadas en todas las raíces",
-    "Mayor, menor y disminuido",
+    "Los 4 Acordes Mágicos",
+    "Cifrado americano: C · G · Am · F",
+    "Con solo 4 acordes (C, G, Am y F) puedes acompañar cientos de canciones pop, baladas y worship.",
     14,
     150,
     [
-      step(
-        "sentir",
-        "La mano recuerda",
-        "Forma las tres notas en el aire: raíz, tercera y quinta. Cambia solo la tercera.",
-        "La forma menor se cierra un semitono.",
-      ),
-      step(
-        "escuchar",
-        "Tres colores",
-        "Escucha un acorde: mayor, menor o disminuido.",
-        "El disminuido aprieta dos terceras menores.",
-      ),
-      step(
-        "comprender",
-        "El semitono que decide",
-        "Compara Do mayor, Do menor y Do disminuido tocando cada tercera.",
-        "4 → 3 → 3 semitonos.",
-      ),
-      step(
-        "reto",
-        "Arquitecto de tríadas",
-        "Construye mayores, menores y disminuidos en raíces distintas.",
-        "Cuenta desde la raíz, no de memoria.",
-      ),
+      step("sentir", "El lenguaje universal", "En todo el mundo se usa el cifrado americano: C=Do, G=Sol, Am=La menor, F=Fa.", "La «m» significa menor."),
+      step("escuchar", "Cuatro colores", "Escucha cómo cada acorde tiene su propia personalidad dentro de Do Mayor.", "C · G · Am · F."),
+      step("comprender", "Salta una tecla blanca", "En tonalidad de Do, los 4 acordes se arman en teclas blancas saltando una tecla entre notas.", "Raíz + 3ª + 5ª."),
+      step("reto", "Arma los 4 acordes", "Construye C, G, Am y F en el piano hasta dominarlos.", "Base de cientos de canciones."),
     ],
-    harmony("build", ["maj", "min", "dim"], [0, 2, 4, 5, 7, 9, 11], 6, "Tríadas"),
+    harmony(
+      "build",
+      ["maj", "maj", "min", "maj"],
+      [0, 7, 9, 5],
+      4,
+      "C · G · Am · F",
+      [
+        { roman: "I", rootPc: 0, quality: "maj" },
+        { roman: "V", rootPc: 7, quality: "maj" },
+        { roman: "vi", rootPc: 9, quality: "min" },
+        { roman: "IV", rootPc: 5, quality: "maj" },
+      ],
+    ),
   ),
 
-  /* ------------------------------------------------------------------ LEVEL 3 */
+  /* ================================================================== LEVEL 3 */
   node(
     "ritmo",
     3,
-    "Fuera de tiempo",
-    "Síncopas y contratiempos",
-    "Síncopa",
+    "Silencios y Grooves",
+    "Respiración rítmica · 86 BPM",
+    "En la música el silencio (𝄽) también se cuenta: dejar un tiempo vacío crea groove y hace que el siguiente golpe tenga fuerza.",
     16,
     180,
     [
-      step(
-        "sentir",
-        "El hueco que empuja",
-        "Marca el pulso con el pie y aplaude justo antes del tiempo siguiente.",
-        "El acento vive en el hueco.",
-      ),
-      step(
-        "escuchar",
-        "¿Dónde cae el golpe?",
-        "Escucha el patrón. ¿Los golpes caen en el tiempo o entre tiempos?",
-        "Síncopa = acento desplazado.",
-      ),
-      step(
-        "comprender",
-        "Carril desplazado",
-        "Enciende los puntos que caen entre las columnas de tiempo.",
-        "El pulso sigue; el acento se mueve.",
-      ),
-      step(
-        "reto",
-        "Síncopa en zafiro",
-        "Percute el patrón sincopado sin perder el pulso interno.",
-        "Cuenta el tiempo aunque no lo toques.",
-      ),
+      step("sentir", "Tocar el aire", "Deja el tiempo vacío sin parar de contar 1–2–3–4 por dentro.", "El silencio se mide."),
+      step("escuchar", "¿Dónde respira el compás?", "Escucha el groove y ubica el hueco donde no hay golpe.", "Un silencio no es un error."),
+      step("comprender", "Negras + corcheas + silencio", "Combina golpes dobles y huecos para sonar musical, no robótico.", "No rellenes el hueco."),
+      step("reto", "Groove con aire", "Repite 4 compases respetando cada silencio.", "Siente el espacio."),
     ],
-    rhythm(88, "Síncopas", [
+    rhythm(86, "Groove con silencios", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 1.5, hand: "left" },
+      { at: 3, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    3,
+    "Oído de Intervalos",
+    "Reconoce 2ª, 3ª, 5ª y 8ª",
+    "Un intervalo es la distancia entre dos notas. Reconocer 2ª, 3ª, 5ª y 8ª de oído te permite sacar melodías sin partitura.",
+    16,
+    180,
+    [
+      step("sentir", "Distancias con personalidad", "La 2ª camina al lado, la 3ª canta dulce, la 5ª suena épica y la 8ª duplica la nota.", "Asocia cada salto con su sensación."),
+      step("escuchar", "Escucha el salto", "Oirás dos notas seguidas. Elige qué distancia las separa.", "2ª · 3ª · 5ª · 8ª."),
+      step("comprender", "Semitonos clave", "2ª = 2 · 3ª = 4 · 5ª = 7 · Octava = 12 semitonos.", "Mide el espacio, no adivines."),
+      step("reto", "6 saltos de oído", "Identifica 6 intervalos seguidos y mira dónde caen en el piano.", "Entrenamiento real de oído."),
+    ],
+    melody("interval", [2, 4, 7, 12], 6, 60, "2ª · 3ª · 5ª · 8ª"),
+  ),
+  node(
+    "armonia",
+    3,
+    "Tu Primera Progresión",
+    "Enlaza C → G → Am → F en vivo",
+    "Ahora conectas los 4 Acordes Mágicos uno tras otro (I–V–vi–IV) para acompañar canciones reales de principio a fin.",
+    16,
+    180,
+    [
+      step("sentir", "El círculo que no para", "C abre, G empuja, Am emociona y F te devuelve a casa.", "I – V – vi – IV."),
+      step("escuchar", "Escucha la progresión", "Oye los 4 acordes juntos: seguro ya conoces decenas de canciones así.", "Base del pop y worship."),
+      step("comprender", "Enlace fluido", "Arma cada acorde en orden y siente cómo cambia la energía de la canción.", "C → G → Am → F."),
+      step("reto", "Toca la progresión", "Completa los 4 acordes y escúchalos sonar juntos sobre la batería.", "Tu primera canción real."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "maj", "min", "maj"],
+      [0, 7, 9, 5],
+      4,
+      "C → G → Am → F",
+      [
+        { roman: "I", rootPc: 0, quality: "maj" },
+        { roman: "V", rootPc: 7, quality: "maj" },
+        { roman: "vi", rootPc: 9, quality: "min" },
+        { roman: "IV", rootPc: 5, quality: "maj" },
+      ],
+    ),
+  ),
+
+  /* ================================================================== LEVEL 4 */
+  node(
+    "ritmo",
+    4,
+    "Síncopa y contratiempo",
+    "Acentos fuera del tiempo · 90 BPM",
+    "La síncopa acentúa el «y» entre tiempos (0.5, 1.5, 2.5): es el secreto del sabor moderno en pop, funk y música latina.",
+    18,
+    210,
+    [
+      step("sentir", "Empuja el tiempo", "El pie marca 1–2–3–4, pero tu mano golpea justo antes del tiempo siguiente.", "El acento vive en el hueco."),
+      step("escuchar", "Escucha el rebote", "Nota cómo los golpes entre tiempos hacen que el ritmo baile.", "Síncopa = acento desplazado."),
+      step("comprender", "Subdivisión mental", "Cuenta «1-y-2-y-3-y-4-y» para clavar los contratiempos exactos.", "El pulso interno manda."),
+      step("reto", "Groove sincopado", "Repite 4 compases con contratiempos limpios a 90 BPM.", "Sin apresurar el 1."),
+    ],
+    rhythm(90, "Síncopas modernas", [
       { at: 0, hand: "left" },
       { at: 0.5, hand: "right" },
       { at: 1.5, hand: "left" },
@@ -590,232 +529,55 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
   ),
   node(
     "melodia",
-    3,
-    "Leer sin miedo",
-    "Pentagrama en clave de sol",
-    "Lectura",
-    16,
-    180,
-    [
-      step(
-        "sentir",
-        "La nota en el aire",
-        "Señala con el dedo la línea o espacio donde crees que vive la nota.",
-        "Líneas: Mi-Sol-Si-Re-Fa.",
-      ),
-      step(
-        "escuchar",
-        "Ojo y oído",
-        "Mira la nota y escúchala. ¿Coincide con el nombre que pensaste?",
-        "La lectura también se escucha.",
-      ),
-      step(
-        "comprender",
-        "Mapa del pentagrama",
-        "Toca cada línea y cada espacio para oír su nota.",
-        "Cada paso es una 2ª.",
-      ),
-      step(
-        "reto",
-        "Lectura relámpago",
-        "Ubica la nota del pentagrama antes de que se apague el reloj.",
-        "10 segundos por nota.",
-      ),
-    ],
-    melody("read", [2, 4, 7, 12], 8, 60, "Lectura en clave de sol"),
-  ),
-  node(
-    "armonia",
-    3,
-    "Tensión y suspensión",
-    "Disminuido y Sus4",
-    "Acordes de color",
-    16,
-    180,
-    [
-      step(
-        "sentir",
-        "Aire que no cierra",
-        "Canta un acorde Sus4 y siente cómo la cuarta pide caer a la tercera.",
-        "Suspendido = movimiento detenido.",
-      ),
-      step(
-        "escuchar",
-        "Tenso o suspendido",
-        "Escucha dos acordes. Uno aprieta; el otro flota. ¿Cuál es cuál?",
-        "Disminuido tensa; Sus4 flota.",
-      ),
-      step(
-        "comprender",
-        "La fórmula del color",
-        "Toca la cuarta y la quinta de un Sus4; después baja la cuarta a tercera mayor.",
-        "0 · 5 · 7 → 0 · 4 · 7.",
-      ),
-      step(
-        "reto",
-        "Arquitecto de tensiones",
-        "Construye disminuidos y Sus4 contando semitonos.",
-        "0 · 3 · 6 y 0 · 5 · 7.",
-      ),
-    ],
-    harmony("build", ["dim", "sus4"], [0, 2, 5, 7, 9, 11], 6, "Disminuido y Sus4"),
-  ),
-
-  /* ------------------------------------------------------------------ LEVEL 4 */
-  node(
-    "ritmo",
     4,
-    "El silencio también toca",
-    "Silencios y respiración",
-    "Silencio rítmico",
+    "Lectura en Clave de Sol",
+    "Pentagrama real sin miedo",
+    "Cada línea y espacio del pentagrama corresponde a una tecla exacta del piano. Empieza desde Do central (con su línea extra) hasta Do agudo.",
     18,
     210,
     [
-      step(
-        "sentir",
-        "Tocar el aire",
-        "Marca el pulso y deja un tiempo en silencio sin dejar de contarlo.",
-        "El silencio se cuenta.",
-      ),
-      step(
-        "escuchar",
-        "¿Dónde falta el golpe?",
-        "Escucha el patrón. ¿Qué tiempo quedó vacío?",
-        "Un silencio no es un error.",
-      ),
-      step(
-        "comprender",
-        "Carril con huecos",
-        "Enciende solo los golpes; los espacios vacíos son silencios.",
-        "Lo que no suena también mide.",
-      ),
-      step(
-        "reto",
-        "Groove con aire",
-        "Percute el patrón con silencios y contratiempos.",
-        "No rellenes el hueco.",
-      ),
+      step("sentir", "Ojo conectado a la mano", "Si la bolita sube en el pentagrama, tu dedo sube hacia la derecha del piano.", "Altura visual = altura sonora."),
+      step("escuchar", "Mira y escucha", "Cada nota que aciertes suena en el piano para unir vista y oído.", "Líneas: Mi–Sol–Si–Re–Fa."),
+      step("comprender", "Puntos de anclaje", "Memoriza Do (abajo con línea), Sol (2ª línea) y Do agudo (3er espacio).", "3 anclas = lees todo."),
+      step("reto", "8 notas en pentagrama", "Ubica 8 notas reales del pentagrama en el teclado.", "Lectura limpia y segura."),
     ],
-    rhythm(80, "Silencios y contratiempos", [
-      { at: 0, hand: "left" },
-      { at: 1, hand: "right" },
-      { at: 1.5, hand: "left" },
-      { at: 2.5, hand: "right" },
-      { at: 3, hand: "left" },
-    ]),
-  ),
-  node(
-    "melodia",
-    4,
-    "Contrarreloj",
-    "Lectura ágil y oído",
-    "Velocidad de lectura",
-    18,
-    210,
-    [
-      step(
-        "sentir",
-        "Anticipa",
-        "Antes de que suene, imagina la nota un paso arriba o abajo.",
-        "Ojo → oído → mano.",
-      ),
-      step(
-        "escuchar",
-        "Reconocer en el aire",
-        "Escucha dos notas y nómbralas por su distancia, no por su altura.",
-        "2ª, 3ª, 5ª u octava.",
-      ),
-      step(
-        "comprender",
-        "Dos relojes",
-        "Toca una nota del pentagrama y compárala con el intervalo que suena.",
-        "El reloj no espera.",
-      ),
-      step(
-        "reto",
-        "Sprint de lectura",
-        "Diez notas en contrarreloj. Cada acierto enciende el compás.",
-        "Rápido pero limpio.",
-      ),
-    ],
-    melody("read", [2, 3, 4, 5, 7, 12], 10, 60, "Sprint de lectura"),
+    melody("read", [0, 2, 4, 5, 7, 9, 11, 12], 8, 60, "Lectura en clave de sol"),
   ),
   node(
     "armonia",
     4,
-    "La cuarta voz",
-    "Maj7, m7 y dominante",
-    "Séptimas",
+    "Inversiones y Sus4",
+    "Toca sin saltar la mano + color",
+    "Invertir un acorde es cambiar el orden de sus notas para mover los dedos lo mínimo posible. Y el Sus4 reemplaza la 3ª por la 4ª para crear tensión dulce.",
     18,
     210,
     [
-      step(
-        "sentir",
-        "La nota que añade nostalgia",
-        "Canta la séptima sobre un acorde mayor y siente cómo se abre el color.",
-        "Tres notas son un rostro; cuatro, una historia.",
-      ),
-      step(
-        "escuchar",
-        "¿Qué séptima?",
-        "Escucha maj7, m7 y dominante. ¿Cuál brilla, cuál llora y cuál empuja?",
-        "Maj7 brilla · m7 llora · 7 empuja.",
-      ),
-      step(
-        "comprender",
-        "La escalera de cuatro",
-        "Añade la séptima a una tríada mayor y observa el semitono que aparece.",
-        "0 · 4 · 7 · 11.",
-      ),
-      step(
-        "reto",
-        "Arquitecto de séptimas",
-        "Construye maj7, m7 y séptima dominante.",
-        "La séptima está a 10 u 11 semitonos.",
-      ),
+      step("sentir", "Menos salto, mejor sonido", "Los pianistas pro no saltan por todo el teclado: mantienen notas en común.", "Economía de movimiento."),
+      step("escuchar", "El suspiro del Sus4", "Escucha cómo Csus4 (Do–Fa–Sol) pide caer suavemente a Do Mayor (Do–Mi–Sol).", "Fa cae a Mi."),
+      step("comprender", "1ª inversión", "En Do Mayor (Do–Mi–Sol), pasa el Do arriba y obtienes Mi–Sol–Do: mismo acorde, mano más cerca.", "Mismas 3 notas, otro orden."),
+      step("reto", "Inversiones y Sus4", "Construye Csus4, resuelve a C, y arma inversiones limpias.", "Sonido profesional al instante."),
     ],
-    harmony("build", ["maj7", "m7", "dom7"], [0, 2, 5, 7, 9], 6, "Séptimas"),
+    harmony("inversion", ["sus4", "maj", "min"], [0, 5, 7], 4, "Inversiones y Sus4"),
   ),
 
-  /* ------------------------------------------------------------------ LEVEL 5 */
+  /* ================================================================== LEVEL 5 */
   node(
     "ritmo",
     5,
     "Groove completo",
-    "Negras, corcheas y síncopas",
-    "Lenguaje rítmico",
-    22,
+    "Negras, corcheas, silencios y síncopas · 94 BPM",
+    "Unes todo el lenguaje rítmico del pensum en un solo groove de escenario a 94 BPM.",
+    20,
     260,
     [
-      step(
-        "sentir",
-        "El cuerpo entero",
-        "Alterna pie, palma y voz: tres capas del mismo pulso.",
-        "Cada capa respira distinto.",
-      ),
-      step(
-        "escuchar",
-        "El mapa del groove",
-        "Escucha el patrón completo y localiza el golpe más sorprendente.",
-        "La sorpresa también se mide.",
-      ),
-      step(
-        "comprender",
-        "Los tres lenguajes",
-        "Enciende negras, corcheas y síncopas en el mismo carril.",
-        "Todo cabe en cuatro tiempos.",
-      ),
-      step(
-        "reto",
-        "Groove de concierto",
-        "Percute el patrón mixto con precisión de escenario.",
-        "Menos de 35 ms es perfecto.",
-      ),
+      step("sentir", "Pulso de banda", "Siente el compás entero como una frase musical, no como golpes sueltos.", "Todo cabe en 4 tiempos."),
+      step("escuchar", "Escucha el patrón final", "Identifica dónde van las corcheas rápidas y dónde respira el silencio.", "Precisión y soltura."),
+      step("comprender", "Lenguaje completo", "Combinas negras, corcheas y contratiempos en una misma línea.", "Nivel escenario."),
+      step("reto", "Groove de concierto", "Sella 4 compases completos a 94 BPM.", "Constancia de principio a fin."),
     ],
-    rhythm(92, "Groove mixto", [
+    rhythm(94, "Groove de concierto", [
       { at: 0, hand: "left" },
       { at: 0.5, hand: "right" },
-      { at: 1, hand: "left" },
       { at: 1.5, hand: "left" },
       { at: 2, hand: "right" },
       { at: 2.5, hand: "left" },
@@ -826,84 +588,44 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
   node(
     "melodia",
     5,
-    "Cazador experto",
-    "Todos los intervalos",
-    "Dominio melódico",
-    22,
+    "Oído Pro",
+    "Todos los intervalos (subiendo y bajando)",
+    "Domina 2ª, 3ª menor, 3ª mayor, 4ª, 5ª y octava tanto subiendo como bajando para sacar cualquier canción de oído.",
+    20,
     260,
     [
-      step(
-        "sentir",
-        "Cantar antes de nombrar",
-        "Canta el intervalo como una canción antes de decir su nombre.",
-        "La voz confirma lo que el oído sospecha.",
-      ),
-      step(
-        "escuchar",
-        "El intervalo escondido",
-        "Escucha dos notas y elige entre cuatro distancias posibles.",
-        "Amplitud, no altura.",
-      ),
-      step(
-        "comprender",
-        "Constelación de intervalos",
-        "Recorre la escalera completa y compara cada distancia con la octava.",
-        "La octava es el doble exacto.",
-      ),
-      step(
-        "reto",
-        "Cazador de élite",
-        "Doce intervalos, ascendentes y descendentes, sin red.",
-        "Precisión antes que velocidad.",
-      ),
+      step("sentir", "Canta el salto", "Tararea la distancia antes de responder: tu voz confirma lo que oyes.", "Oído activo."),
+      step("escuchar", "Sube o baja", "Ahora los intervalos pueden ir hacia arriba o hacia abajo.", "Mide la distancia, no la dirección."),
+      step("comprender", "Mapa completo", "2ª (2), 3ªm (3), 3ªM (4), 4ª (5), 5ª (7) y 8ª (12).", "Tu brújula melódica."),
+      step("reto", "8 intervalos de élite", "Supera 8 intervalos variados con precisión de estudio.", "Listo para sacar canciones."),
     ],
-    melody("interval", [2, 3, 4, 5, 7, 12], 12, 60, "Todos los intervalos"),
+    melody("interval", [2, 3, 4, 5, 7, 12], 8, 60, "Todos los intervalos"),
   ),
   node(
     "armonia",
     5,
-    "Enlaces",
-    "I–V–vi–IV con séptimas",
-    "Progresiones",
-    22,
+    "Séptimas de estudio",
+    "Cmaj7 → G7 → Am7 → Fmaj7 (4 voces)",
+    "Agregar una cuarta nota (la 7ª) transforma una progresión simple en sonido cálido de estudio, worship moderno y jazz pop.",
+    20,
     260,
     [
-      step(
-        "sentir",
-        "Cuatro puertas",
-        "Canta la fundamental de cada acorde mientras suena la progresión.",
-        "I abre, V empuja, vi llora, IV respira.",
-      ),
-      step(
-        "escuchar",
-        "La progresión infinita",
-        "Escucha I–V–vi–IV y siente cómo el último acorde vuelve al primero.",
-        "El círculo no se cierra: gira.",
-      ),
-      step(
-        "comprender",
-        "Conducción de voces",
-        "Toca cada acorde y observa qué nota se queda quieta y cuál se mueve.",
-        "La voz común es el imán.",
-      ),
-      step(
-        "reto",
-        "Arquitecto de enlaces",
-        "Construye I–V–vi–IV con séptimas, un acorde por vez.",
-        "Do · Sol · La menor · Fa, con su séptima.",
-      ),
+      step("sentir", "Cuatro voces, otro mundo", "Tres notas suenan sólidas; cuatro notas suenan cálidas, cinematográficas y profesionales.", "La 7ª abre el color."),
+      step("escuchar", "Tres sabores de 7ª", "Maj7 brilla, m7 abraza y Dominante 7 empuja fuerte hacia el regreso.", "Maj7 · 7 · m7."),
+      step("comprender", "La fórmula de 4 notas", "Construye las 4 teclas reales de cada acorde en el teclado completo.", "Cmaj7 · G7 · Am7 · Fmaj7."),
+      step("reto", "Progresión con 7mas", "Arma los 4 acordes de cuatro voces y escúchalos sonar juntos.", "Graduación armónica."),
     ],
     harmony(
       "progression",
       ["maj7", "dom7", "m7"],
       [0],
-      1,
-      "I–V–vi–IV",
+      4,
+      "Cmaj7 → G7 → Am7 → Fmaj7",
       [
-        { roman: "I", rootPc: 0, quality: "maj7" },
-        { roman: "V", rootPc: 7, quality: "dom7" },
-        { roman: "vi", rootPc: 9, quality: "m7" },
-        { roman: "IV", rootPc: 5, quality: "maj7" },
+        { roman: "Imaj7", rootPc: 0, quality: "maj7" },
+        { roman: "V7", rootPc: 7, quality: "dom7" },
+        { roman: "vim7", rootPc: 9, quality: "m7" },
+        { roman: "IVmaj7", rootPc: 5, quality: "maj7" },
       ],
     ),
   ),
@@ -915,10 +637,6 @@ export const CURRICULUM_BY_ID = new Map(
   CURRICULUM_NODES.map((entry) => [entry.id, entry]),
 );
 
-/**
- * Looks up a curated node. Unknown ids return `null`: silently falling back to
- * the first node would seal progress on a lesson the student never played.
- */
 export function getCurriculumNode(nodeId: string): CurriculumNode | null {
   return CURRICULUM_BY_ID.get(nodeId) ?? null;
 }
@@ -945,14 +663,31 @@ export function starsForAccuracy(accuracy: number): 1 | 2 | 3 {
   return 1;
 }
 
+const INTERVAL_ANSWER_LABELS: Record<number, string> = {
+  0: "Unísono",
+  1: "2ª menor",
+  2: "2ª mayor",
+  3: "3ª menor",
+  4: "3ª mayor",
+  5: "4ª justa",
+  6: "Tritono",
+  7: "5ª justa",
+  8: "6ª menor",
+  9: "6ª mayor",
+  10: "7ª menor",
+  11: "7ª mayor",
+  12: "Octava",
+};
+
+export function intervalAnswerLabel(semitones: number): string {
+  const abs = Math.abs(semitones);
+  return INTERVAL_ANSWER_LABELS[abs] ?? `${abs} semitonos`;
+}
+
 export function xpForNode(node: CurriculumNode, stars = 3) {
   return node.xp + Math.max(0, stars - 1) * 25;
 }
 
-/**
- * A threshold opens when the three branches of the previous one are sealed.
- * Level 1 is always open.
- */
 export function unlockedLevel(completedNodeIds: Set<string> | string[]) {
   const completed =
     completedNodeIds instanceof Set
@@ -981,21 +716,4 @@ export function branchProgress(
     done: nodes.filter((entry) => completed.has(entry.id)).length,
     total: nodes.length,
   };
-}
-
-export const INTERVAL_LABELS: Record<number, string> = {
-  2: "2ª mayor",
-  3: "3ª menor",
-  4: "3ª mayor",
-  5: "4ª justa",
-  7: "5ª justa",
-  12: "Octava",
-};
-
-export function intervalAnswerLabel(semitones: number) {
-  return INTERVAL_LABELS[semitones] ?? `${semitones} semitonos`;
-}
-
-export function rhythmFigureName(at: number) {
-  return Number.isInteger(at) ? "negra" : "corchea";
 }

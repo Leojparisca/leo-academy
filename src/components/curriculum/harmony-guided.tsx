@@ -1,76 +1,173 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Headphones, Music2, Sparkles, Volume2 } from "lucide-react";
+import { Check, Sparkles, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LessonKeyboard } from "@/components/curriculum/lesson-keyboard";
 import {
   CHORD_QUALITIES,
   starsForAccuracy,
+  type ChordQuality,
   type HarmonyDrill,
 } from "@/data/curriculum";
 import { formatMidi } from "@/lib/harmony";
 import { useAudioEngine } from "@/lib/use-audio-engine";
 import { cn } from "@/lib/utils";
 
-type Act = 0 | 1 | 2 | 3;
+const LETTER_BY_PC = [
+  "C",
+  "C#",
+  "D",
+  "Eb",
+  "E",
+  "F",
+  "F#",
+  "G",
+  "Ab",
+  "A",
+  "Bb",
+  "B",
+];
 
-const ACT_LABELS = [
-  "1 · Escucha el color",
-  "2 · Arma con guía",
-  "3 · Sin rueditas",
-  "4 · Mini-Concierto",
-] as const;
+type ChordTask = {
+  symbol: string;
+  spanish: string;
+  roman?: string;
+  hint: string;
+  midis: number[];
+  quality: ChordQuality;
+  earOnly?: boolean;
+};
 
-const ACT_INSTRUCTIONS = [
-  "Escucha cómo suena este acorde.",
-  "Toca las teclas iluminadas para armarlo.",
-  "Ármalo ahora de memoria, sin guía.",
-  "Toca el acorde 2 veces sobre el ritmo.",
-] as const;
+function makeChordMidis(rootPc: number, quality: ChordQuality): number[] {
+  const base = rootPc >= 8 ? 57 + (rootPc - 9) : 60 + rootPc;
+  return CHORD_QUALITIES[quality].intervals.map((semi) => base + semi);
+}
 
-/** Builds a clean 1-octave key strip covering every note in the target chord. */
-function buildContextualKeys(targetMidis: number[]): number[] {
-  const minMidi = Math.min(...targetMidis);
-  const maxMidi = Math.max(...targetMidis);
-  const whites = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76];
-  const needed = new Set<number>(targetMidis);
-  const baseStart = minMidi < 60 ? 57 : 60;
-  for (const w of whites) {
-    if (w >= baseStart && w <= Math.max(72, maxMidi)) needed.add(w);
+function buildTasks(drill: HarmonyDrill): ChordTask[] {
+  if (drill.mode === "color") {
+    // Level 1: 4 ear contrast rounds + build C and Cm to feel the 1-semitone black-key shift
+    const earRoots = [0, 5, 7, 0];
+    const earQuals: ChordQuality[] = ["maj", "min", "maj", "min"];
+    const earTasks: ChordTask[] = earRoots.map((pc, i) => {
+      const q = earQuals[i];
+      return {
+        symbol: `${LETTER_BY_PC[pc]}${CHORD_QUALITIES[q].short}`,
+        spanish: `${formatMidi(60 + pc, "solfege", false)} ${CHORD_QUALITIES[q].label}`,
+        hint: "Escucha el color emocional del acorde",
+        midis: makeChordMidis(pc, q),
+        quality: q,
+        earOnly: true,
+      };
+    });
+    return [
+      ...earTasks,
+      {
+        symbol: "C",
+        spanish: "Do Mayor",
+        hint: "3 teclas blancas: Do · Mi · Sol",
+        midis: [60, 64, 67],
+        quality: "maj",
+      },
+      {
+        symbol: "Cm",
+        spanish: "Do menor",
+        hint: "Baja solo el Mi a Mi♭ (tecla negra)",
+        midis: [60, 63, 67],
+        quality: "min",
+      },
+    ];
   }
-  return Array.from(needed).sort((a, b) => a - b);
+
+  if (drill.mode === "inversion") {
+    // Level 4: Sus4 resolution + close-position inversions (zero hand jumping)
+    return [
+      {
+        symbol: "Csus4",
+        spanish: "Do Sus4",
+        hint: "Cambia el Mi por Fa: siente cómo flota",
+        midis: [60, 65, 67],
+        quality: "sus4",
+      },
+      {
+        symbol: "C",
+        spanish: "Do Mayor (resolución)",
+        hint: "Baja el Fa a Mi para descansar en Do",
+        midis: [60, 64, 67],
+        quality: "maj",
+      },
+      {
+        symbol: "F (2ª inv)",
+        spanish: "Fa Mayor sin saltar",
+        hint: "Mantén el Do quieto y toca Fa y La",
+        midis: [60, 65, 69],
+        quality: "maj",
+      },
+      {
+        symbol: "G (1ª inv)",
+        spanish: "Sol Mayor cercano",
+        hint: "Solo bajas a Si y Re manteniendo Sol",
+        midis: [59, 62, 67],
+        quality: "maj",
+      },
+    ];
+  }
+
+  if (drill.progression && drill.progression.length > 0) {
+    // Level 2 (build C-G-Am-F), Level 3 (progression C-G-Am-F), Level 5 (4-voice 7ths)
+    return drill.progression.map((item) => {
+      const qMeta = CHORD_QUALITIES[item.quality];
+      const midis = makeChordMidis(item.rootPc, item.quality);
+      return {
+        symbol: `${LETTER_BY_PC[item.rootPc]}${qMeta.short}`,
+        spanish: `${formatMidi(60 + item.rootPc, "solfege", false)} ${qMeta.label}`,
+        roman: item.roman,
+        hint:
+          midis.length === 4
+            ? `Acorde de 4 voces (${qMeta.formula})`
+            : `Tríada (${qMeta.formula})`,
+        midis,
+        quality: item.quality,
+      };
+    });
+  }
+
+  // Fallback for any custom HarmonyDrill
+  const count = Math.max(1, drill.rounds);
+  return Array.from({ length: count }, (_, i) => {
+    const q = drill.qualities[i % drill.qualities.length] ?? "maj";
+    const pc = drill.roots[i % drill.roots.length] ?? 0;
+    const qMeta = CHORD_QUALITIES[q];
+    return {
+      symbol: `${LETTER_BY_PC[pc]}${qMeta.short}`,
+      spanish: `${formatMidi(60 + pc, "solfege", false)} ${qMeta.label}`,
+      hint: `Fórmula ${qMeta.formula}`,
+      midis: makeChordMidis(pc, q),
+      quality: q,
+    };
+  });
 }
 
 export function HarmonyGuided({
   drill,
+  onProgress,
   onComplete,
 }: {
   drill: HarmonyDrill;
+  onProgress?: (pct: number) => void;
   onComplete: (stars: 1 | 2 | 3, accuracy: number) => void;
 }) {
   const audio = useAudioEngine();
   const audioRef = useRef(audio);
   audioRef.current = audio;
 
-  const quality = drill.qualities[0] ?? "major";
-  const qualityMeta = CHORD_QUALITIES[quality];
-  const rootPc = drill.roots[0] ?? 0;
-
-  const targetMidis = useMemo(() => {
-    const base = 60 + rootPc;
-    return qualityMeta.intervals.slice(0, 3).map((semi) => base + semi);
-  }, [qualityMeta.intervals, rootPc]);
-
-  const keys = useMemo(() => buildContextualKeys(targetMidis), [targetMidis]);
-  const rootName = formatMidi(60 + rootPc, "solfege", false);
-  const chordTitle = `${rootName} ${qualityMeta.label}`;
-
-  const [act, setAct] = useState<Act>(0);
+  const tasks = useMemo(() => buildTasks(drill), [drill]);
+  const [taskIdx, setTaskIdx] = useState(0);
   const [selected, setSelected] = useState<number[]>([]);
   const [wrongMidi, setWrongMidi] = useState<number | null>(null);
   const [autoHint, setAutoHint] = useState(false);
-  const [concertHits, setConcertHits] = useState(0);
-  const [beat, setBeat] = useState(0);
+  const [playingFinale, setPlayingFinale] = useState(false);
+  const [finaleStep, setFinaleStep] = useState(-1);
   const [feedback, setFeedback] = useState<{
     id: number;
     label: string;
@@ -78,18 +175,13 @@ export function HarmonyGuided({
   } | null>(null);
 
   const mistakesRef = useRef(0);
-  const consecutiveMissRef = useRef(0);
-  const completedRef = useRef(false);
+  const missStreakRef = useRef(0);
+  const doneRef = useRef(false);
   const timersRef = useRef<number[]>([]);
-  const grooveIntervalRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
-    if (grooveIntervalRef.current !== null) {
-      window.clearInterval(grooveIntervalRef.current);
-      grooveIntervalRef.current = null;
-    }
   }, []);
 
   const after = useCallback((ms: number, fn: () => void) => {
@@ -100,46 +192,15 @@ export function HarmonyGuided({
 
   const showFeedback = useCallback(
     (label: string, tone: "ok" | "soft" = "ok") => {
-      setFeedback({ id: Date.now(), label, tone });
-      after(900, () => setFeedback(null));
+      setFeedback({ id: Date.now() + Math.random(), label, tone });
+      after(950, () => setFeedback(null));
     },
     [after],
   );
 
-  const playDemoChord = useCallback(() => {
-    audioRef.current.unlock();
-    audioRef.current.playArpeggio(targetMidis, {
-      step: 0.14,
-      duration: 1.4,
-      velocity: 0.72,
-    });
-    after(520, () => {
-      audioRef.current.playChord(targetMidis, 1.8, 0.76);
-    });
-  }, [after, targetMidis]);
-
-  // Act 4 groove loop (soft 84 BPM pulse)
   useEffect(() => {
-    if (act !== 3) return;
-    let step = 0;
-    const tick = () => {
-      const currentBeat = step % 4;
-      setBeat(currentBeat);
-      audioRef.current.playPercussion(
-        currentBeat === 0 ? "kick" : currentBeat === 2 ? "snare" : "click",
-        { accent: currentBeat === 0 },
-      );
-      step += 1;
-    };
-    tick();
-    grooveIntervalRef.current = window.setInterval(tick, 714);
-    return () => {
-      if (grooveIntervalRef.current !== null) {
-        window.clearInterval(grooveIntervalRef.current);
-        grooveIntervalRef.current = null;
-      }
-    };
-  }, [act]);
+    onProgress?.(Math.round(20 + (taskIdx / Math.max(1, tasks.length)) * 75));
+  }, [onProgress, taskIdx, tasks.length]);
 
   useEffect(() => {
     return () => {
@@ -149,266 +210,270 @@ export function HarmonyGuided({
     };
   }, [clearTimers]);
 
-  const handleKeyPress = (midi: number) => {
-    if (completedRef.current) return;
-    audioRef.current.unlock();
+  const current = tasks[Math.min(taskIdx, tasks.length - 1)];
 
-    if (act === 0) {
-      audioRef.current.playNote(midi, 0.65, 0.75);
-      return;
-    }
+  const playCurrentChord = useCallback(
+    (task: ChordTask) => {
+      audioRef.current.unlock();
+      audioRef.current.playChord(task.midis, 1.5, 0.8);
+    },
+    [],
+  );
 
-    if (act === 3) {
-      // Mini-concert: any chord hit triggers full lush chord + pad over the groove
-      audioRef.current.playChord(targetMidis, 1.5, 0.8);
-      audioRef.current.startPad(targetMidis, { volume: 0.18, fade: 0.3 });
-      const nextHits = concertHits + 1;
-      setConcertHits(nextHits);
-      showFeedback(
-        nextHits >= 2 ? "¡Acorde dominado!" : "¡Suena increíble! Una vez más",
-        "ok",
-      );
-      if (nextHits >= 2) {
-        completedRef.current = true;
-        const accuracy = Math.max(65, 100 - mistakesRef.current * 8);
-        after(1100, () => {
-          clearTimers();
-          audioRef.current.stopPad(0.4);
-          onComplete(starsForAccuracy(accuracy), accuracy);
+  // Auto-play chord on ear-only rounds
+  useEffect(() => {
+    if (!current?.earOnly) return;
+    const id = after(280, () => playCurrentChord(current));
+    return () => window.clearTimeout(id);
+  }, [after, current, playCurrentChord, taskIdx]);
+
+  const finishLesson = useCallback(() => {
+    doneRef.current = true;
+    const accuracy = Math.max(60, 100 - mistakesRef.current * 7);
+
+    // If this was a progression lesson, play back the full 4-chord progression with groove!
+    if (drill.mode === "progression" && tasks.length >= 4) {
+      setPlayingFinale(true);
+      showFeedback("¡Escucha la progresión que armaste!", "ok");
+      tasks.forEach((t, idx) => {
+        after(idx * 1050, () => {
+          setFinaleStep(idx);
+          audioRef.current.playPercussion("kick", { accent: true });
+          audioRef.current.playChord(t.midis, 1.2, 0.82);
         });
-      }
+        after(idx * 1050 + 525, () => {
+          audioRef.current.playPercussion("snare");
+        });
+      });
+      after(tasks.length * 1050 + 350, () => {
+        onComplete(starsForAccuracy(accuracy), accuracy);
+      });
       return;
     }
 
-    // Acts 1 (guided) and 2 (from memory)
-    audioRef.current.playNote(midi, 0.8, 0.78);
-    if (!targetMidis.includes(midi)) {
+    showFeedback("¡Armonía dominada!", "ok");
+    after(900, () => onComplete(starsForAccuracy(accuracy), accuracy));
+  }, [after, drill.mode, onComplete, showFeedback, tasks]);
+
+  const advance = useCallback(() => {
+    if (taskIdx + 1 >= tasks.length) {
+      finishLesson();
+      return;
+    }
+    setSelected([]);
+    setAutoHint(false);
+    missStreakRef.current = 0;
+    setTaskIdx((i) => i + 1);
+  }, [finishLesson, taskIdx, tasks.length]);
+
+  const answerEarColor = (pickedQuality: "maj" | "min") => {
+    if (doneRef.current || !current) return;
+    if (current.quality !== pickedQuality) {
       mistakesRef.current += 1;
-      consecutiveMissRef.current += 1;
+      showFeedback("Escucha otra vez el carácter del acorde.", "soft");
+      playCurrentChord(current);
+      return;
+    }
+    showFeedback(
+      pickedQuality === "maj" ? "¡Exacto! Alegre (Mayor)." : "¡Exacto! Triste (Menor).",
+      "ok",
+    );
+    after(780, advance);
+  };
+
+  const handleKeyPress = (midi: number) => {
+    if (doneRef.current || playingFinale || !current || current.earOnly) return;
+    audioRef.current.unlock();
+    audioRef.current.playNote(midi, 0.85, 0.8);
+
+    if (!current.midis.includes(midi)) {
+      mistakesRef.current += 1;
+      missStreakRef.current += 1;
       setWrongMidi(midi);
-      after(380, () => setWrongMidi(null));
-      if (act === 2 && consecutiveMissRef.current >= 2) {
+      after(360, () => setWrongMidi(null));
+      if (missStreakRef.current >= 2) {
         setAutoHint(true);
-        showFeedback("Te ilumino la siguiente nota.", "soft");
+        showFeedback("Te ilumino las teclas que faltan.", "soft");
       } else {
         showFeedback("Prueba otra tecla.", "soft");
       }
       return;
     }
 
-    consecutiveMissRef.current = 0;
+    missStreakRef.current = 0;
     if (selected.includes(midi)) return;
 
     const next = [...selected, midi];
     setSelected(next);
 
-    if (next.length === targetMidis.length) {
-      audioRef.current.playChord(targetMidis, 1.6, 0.8);
-      if (act === 1) {
-        showFeedback("¡Bien! Ahora sin guía.", "ok");
-        after(950, () => {
-          setSelected([]);
-          setAutoHint(false);
-          setAct(2);
-        });
-      } else if (act === 2) {
-        showFeedback("¡Exacto! Toca sobre el ritmo.", "ok");
-        after(950, () => {
-          setSelected([]);
-          setAutoHint(false);
-          setConcertHits(0);
-          setAct(3);
-        });
-      }
+    if (next.length === current.midis.length) {
+      audioRef.current.playChord(current.midis, 1.5, 0.84);
+      showFeedback(`¡${current.symbol} perfecto!`, "ok");
+      after(880, advance);
     }
   };
 
-  const nextMissingMidi = targetMidis.find((m) => !selected.includes(m));
+  // Compute keyboard bounds dynamically so every chord (including 7ths & inversions) fits cleanly
+  const { startMidi, endMidi } = useMemo(() => {
+    if (!current) return { startMidi: 60, endMidi: 72 };
+    const minM = Math.min(...current.midis);
+    const maxM = Math.max(...current.midis);
+    const start = minM < 60 ? 55 : 60;
+    const end = maxM > 72 ? 76 : 72;
+    return { startMidi: start, endMidi: end };
+  }, [current]);
+
+  const missingMidis = current
+    ? current.midis.filter((m) => !selected.includes(m))
+    : [];
+  // Show guide dots on first task of build/inversion or when autoHint activates
+  const showGuide =
+    !current?.earOnly &&
+    (autoHint ||
+      (drill.mode === "color" && taskIdx >= 4) ||
+      (drill.mode === "inversion" && selected.length === 0));
 
   return (
-    <div className="space-y-5">
-      {/* 4-act progress pills */}
-      <div className="flex items-center justify-center gap-1.5">
-        {[0, 1, 2, 3].map((step) => (
-          <span
-            key={step}
-            className={cn(
-              "h-2 rounded-full transition-all duration-300",
-              step < act
-                ? "w-6 bg-[#10B981]"
-                : step === act
-                  ? "w-10 bg-[#2563EB]"
-                  : "w-6 bg-[#E2E8F0]",
-            )}
-          />
-        ))}
-      </div>
-
-      <div className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
-          {ACT_LABELS[act]}
-        </p>
-        <p className="mt-1 font-display text-[20px] font-bold leading-snug text-[#0F172A]">
-          {ACT_INSTRUCTIONS[act]}
-        </p>
-      </div>
-
-      {/* Main focal card */}
-      <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)]">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B6B82]">
-              Acorde objetivo
-            </p>
-            <p className="mt-1 font-display text-[26px] font-bold leading-none text-[#0F172A]">
-              {chordTitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={playDemoChord}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-3.5 text-[12px] font-semibold text-[#2563EB] transition-colors hover:bg-[#DBEAFE]"
-          >
-            <Volume2 size={14} />
-            Escuchar
-          </button>
-        </div>
-
-        {/* 3 voice slots */}
-        <div className="mt-4 flex items-center justify-center gap-2">
-          {targetMidis.map((midi, i) => {
-            const lit =
-              act === 0 || act === 3 || selected.includes(midi);
+    <div className="space-y-4">
+      {/* Progression / Round Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tasks.map((t, i) => {
+            const isDone = i < taskIdx || playingFinale;
+            const isCurrent = playingFinale ? finaleStep === i : i === taskIdx;
             return (
               <span
-                key={midi}
+                key={`${t.symbol}-${i}`}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-all",
-                  lit
-                    ? "border-[#10B981]/30 bg-emerald-50 text-[#10B981]"
-                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all",
+                  isCurrent
+                    ? "border-[#2563EB] bg-[#2563EB] text-white shadow-sm"
+                    : isDone
+                      ? "border-[#10B981]/30 bg-emerald-50 text-[#047857]"
+                      : "border-[#E2E8F0] bg-white text-[#5B6B82]",
                 )}
               >
-                {lit ? <Check size={12} strokeWidth={3} /> : <span>{i + 1}</span>}
-                {act === 2 && !lit && !autoHint
-                  ? "?"
-                  : formatMidi(midi, "solfege", false)}
+                {isDone && !isCurrent && <Check size={10} strokeWidth={3} />}
+                {t.earOnly ? `Oído ${i + 1}` : t.symbol}
               </span>
             );
           })}
         </div>
-
-        {act === 3 && (
-          <div className="mt-4 flex items-center justify-center gap-3">
-            {[0, 1, 2, 3].map((b) => (
-              <span
-                key={b}
-                className={cn(
-                  "grid h-9 w-9 place-items-center rounded-full border text-[13px] font-bold transition-all",
-                  beat === b
-                    ? "scale-110 border-[#2563EB] bg-[#2563EB] text-white"
-                    : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
-                )}
-              >
-                {b + 1}
-              </span>
-            ))}
-          </div>
-        )}
+        <span className="text-[11px] font-bold text-[#5B6B82]">
+          {Math.min(taskIdx + 1, tasks.length)}/{tasks.length}
+        </span>
       </div>
 
-      {/* Contextual Piano or Mini-Concert Pad */}
-      {act === 3 ? (
-        <button
-          type="button"
-          onPointerDown={(event) => {
-            event.preventDefault();
-            handleKeyPress(targetMidis[0]);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              handleKeyPress(targetMidis[0]);
-            }
-          }}
-          className="neu-button neu-button--primary flex h-24 w-full items-center justify-center gap-2.5 rounded-3xl text-[18px] font-bold shadow-[0_14px_30px_rgba(11,15,25,0.18)] active:scale-[0.98]"
-        >
-          <Music2 size={22} />
-          Tocar {chordTitle} ({concertHits}/2)
-        </button>
+      {/* Ear-only contrast mode (Level 1 Part A) */}
+      {current?.earOnly ? (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+              Oído armónico · Alegre vs. Triste
+            </p>
+            <h3 className="mt-1 font-display text-[20px] font-bold text-[#0F172A]">
+              ¿Cómo suena este acorde?
+            </h3>
+            <button
+              type="button"
+              onClick={() => playCurrentChord(current)}
+              className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-5 text-[13px] font-bold text-[#2563EB]"
+            >
+              <Volume2 size={15} />
+              Escuchar acorde
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => answerEarColor("maj")}
+              className="flex h-28 flex-col items-center justify-center gap-1 rounded-3xl border-2 border-amber-200 bg-amber-50/70 text-amber-950 transition-transform active:scale-95"
+            >
+              <span className="font-display text-[19px] font-bold">Alegre</span>
+              <span className="text-[11px] font-semibold text-amber-700">
+                Acorde Mayor
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => answerEarColor("min")}
+              className="flex h-28 flex-col items-center justify-center gap-1 rounded-3xl border-2 border-indigo-200 bg-indigo-50/70 text-indigo-950 transition-transform active:scale-95"
+            >
+              <span className="font-display text-[19px] font-bold">Triste</span>
+              <span className="text-[11px] font-semibold text-indigo-700">
+                Acorde Menor
+              </span>
+            </button>
+          </div>
+        </div>
       ) : (
-        <div
-          className="grid gap-1.5"
-          style={{
-            gridTemplateColumns: `repeat(${keys.length}, minmax(0, 1fr))`,
-          }}
-        >
-          {keys.map((midi) => {
-            const isTarget = targetMidis.includes(midi);
-            const isPicked = selected.includes(midi);
-            const showGuide =
-              act === 0
-                ? isTarget
-                : act === 1
-                  ? isTarget && !isPicked
-                  : autoHint && midi === nextMissingMidi;
-            const isWrong = wrongMidi === midi;
+        /* Chord Builder (supports 3-voice triads, inversions, Sus4, and full 4-voice 7ths!) */
+        current && (
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                    {current.roman ? `Grado ${current.roman} · ` : ""}
+                    Arma este acorde ({current.midis.length} notas)
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-display text-[30px] font-bold leading-none text-[#0F172A]">
+                      {current.symbol}
+                    </span>
+                    <span className="text-[13px] font-semibold text-[#5B6B82]">
+                      {current.spanish}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12px] text-[#5B6B82]">{current.hint}</p>
+                </div>
 
-            return (
-              <motion.button
-                key={midi}
-                type="button"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  handleKeyPress(midi);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    handleKeyPress(midi);
-                  }
-                }}
-                animate={isWrong ? { x: [0, -4, 4, -2, 0] } : { x: 0 }}
-                transition={{ duration: 0.28 }}
-                className={cn(
-                  "flex h-[132px] touch-manipulation select-none flex-col items-center justify-between rounded-b-2xl rounded-t-xl border px-1 pb-3 pt-2.5 transition-all",
-                  isPicked
-                    ? "border-[#10B981] bg-emerald-50 text-[#10B981]"
-                    : showGuide
-                      ? "border-[#2563EB] bg-[#EAF1FF] text-[#2563EB] shadow-[0_8px_20px_rgba(37,99,235,0.16)]"
-                      : isWrong
-                        ? "border-red-300 bg-red-50 text-red-600"
-                        : "border-[#E2E8F0] bg-white text-[#5B6B82]",
-                )}
-              >
-                <span className="h-5 text-[10px] font-bold">
-                  {isPicked ? "✓" : showGuide ? "●" : ""}
-                </span>
-                <span className="text-[11px] font-semibold">
-                  {formatMidi(midi, "solfege", false)}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => playCurrentChord(current)}
+                  className="inline-flex h-10 flex-none items-center gap-1.5 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-3.5 text-[12px] font-semibold text-[#2563EB]"
+                >
+                  <Volume2 size={14} />
+                  Oír
+                </button>
+              </div>
+
+              {/* Voice slots (3 or 4 voices!) */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {current.midis.map((midi, i) => {
+                  const lit = selected.includes(midi) || playingFinale;
+                  return (
+                    <span
+                      key={midi}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold",
+                        lit
+                          ? "border-[#10B981]/30 bg-emerald-50 text-[#047857]"
+                          : "border-[#E2E8F0] bg-[#F5F7FC] text-[#5B6B82]",
+                      )}
+                    >
+                      {lit ? <Check size={11} strokeWidth={3} /> : <span>{i + 1}</span>}
+                      {formatMidi(midi, "solfege", false)}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            <LessonKeyboard
+              startMidi={startMidi}
+              endMidi={endMidi}
+              picked={playingFinale ? tasks[Math.max(0, finaleStep)]?.midis ?? [] : selected}
+              highlighted={showGuide ? missingMidis : []}
+              wrongMidi={wrongMidi}
+              onPress={handleKeyPress}
+            />
+          </div>
+        )
       )}
 
-      {/* Act 0 primary button */}
-      {act === 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            playDemoChord();
-            after(450, () => setAct(1));
-          }}
-          className="neu-button neu-button--primary w-full"
-        >
-          <Headphones size={15} />
-          Escuchar y empezar
-        </button>
-      )}
-
-      {/* Feedback pill */}
+      {/* Feedback Pill */}
       <AnimatePresence>
         {feedback && (
           <motion.div
@@ -420,9 +485,9 @@ export function HarmonyGuided({
           >
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
+                "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-semibold",
                 feedback.tone === "ok"
-                  ? "bg-emerald-50 text-[#10B981]"
+                  ? "bg-emerald-50 text-[#047857]"
                   : "bg-[#EAF1FF] text-[#2563EB]",
               )}
             >
