@@ -19,6 +19,7 @@ export type RhythmDrill = {
   kind: "rhythm";
   bpm: number;
   bars: number;
+  beatsPerBar?: 3 | 4;
   hits: RhythmHit[];
   label: string;
 };
@@ -30,6 +31,10 @@ export type MelodyDrill = {
   rounds: number;
   baseMidi: number;
   label: string;
+  clef?: "treble" | "bass" | "both";
+  scaleNotes?: number[];
+  fingering?: number[];
+  readNotes?: number[];
 };
 
 export type HarmonyDrill = {
@@ -38,7 +43,13 @@ export type HarmonyDrill = {
   qualities: ChordQuality[];
   roots: number[];
   rounds: number;
-  progression?: Array<{ roman: string; rootPc: number; quality: ChordQuality }>;
+  progression?: Array<{
+    roman: string;
+    rootPc: number;
+    quality: ChordQuality;
+    label?: string;
+    midis?: number[];
+  }>;
   label: string;
 };
 
@@ -144,6 +155,61 @@ export const CURRICULUM_TIERS: CurriculumTier[] = [
     title: "Nivel Escenario",
     subtitle: "Groove completo, oído pro y séptimas de estudio",
     minutes: 20,
+  },
+  {
+    level: 6,
+    title: "Digitación y Pulso",
+    subtitle: "Compás de 3/4, paso del pulgar y tríadas diatónicas de Do",
+    minutes: 18,
+  },
+  {
+    level: 7,
+    title: "Mano Izquierda",
+    subtitle: "Bajo y acorde, Clave de Fa y relativa menor (Am)",
+    minutes: 20,
+  },
+  {
+    level: 8,
+    title: "Tonalidad de Sol",
+    subtitle: "Backbeat pop, escala de Sol Mayor con Fa# y círculo G–D–Em–C",
+    minutes: 20,
+  },
+  {
+    level: 9,
+    title: "Tonalidad de Fa",
+    subtitle: "Arpegio en corcheas, escala de Fa (Sib) y círculo F–C–Dm–Bb",
+    minutes: 22,
+  },
+  {
+    level: 10,
+    title: "Enlace de Acordes",
+    subtitle: "Cambio limpio al 1, Re Mayor en doble clave e inversiones reales",
+    minutes: 24,
+  },
+];
+
+export type CurriculumModule = {
+  moduleNumber: number;
+  title: string;
+  subtitle: string;
+  startLevel: number;
+  endLevel: number;
+};
+
+export const CURRICULUM_MODULES: CurriculumModule[] = [
+  {
+    moduleNumber: 1,
+    title: "Módulo 1 · Fundamentos",
+    subtitle: "Niveles 1 al 5",
+    startLevel: 1,
+    endLevel: 5,
+  },
+  {
+    moduleNumber: 2,
+    title: "Módulo 2 · Teclado y Escalas",
+    subtitle: "Niveles 6 al 10",
+    startLevel: 6,
+    endLevel: 10,
   },
 ];
 
@@ -253,10 +319,17 @@ const step = (
   cue: string,
 ): CurriculumStep => ({ kind, title, prompt, cue });
 
-const rhythm = (bpm: number, label: string, hits: RhythmHit[], bars = 4): RhythmDrill => ({
+const rhythm = (
+  bpm: number,
+  label: string,
+  hits: RhythmHit[],
+  bars = 4,
+  beatsPerBar: 3 | 4 = 4,
+): RhythmDrill => ({
   kind: "rhythm",
   bpm,
   bars,
+  beatsPerBar,
   hits,
   label,
 });
@@ -267,7 +340,18 @@ const melody = (
   rounds: number,
   baseMidi: number,
   label: string,
-): MelodyDrill => ({ kind: "melody", mode, intervals, rounds, baseMidi, label });
+  extra?: Partial<
+    Omit<MelodyDrill, "kind" | "mode" | "intervals" | "rounds" | "baseMidi" | "label">
+  >,
+): MelodyDrill => ({
+  kind: "melody",
+  mode,
+  intervals,
+  rounds,
+  baseMidi,
+  label,
+  ...extra,
+});
 
 const harmony = (
   mode: HarmonyDrill["mode"],
@@ -629,6 +713,394 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
       ],
     ),
   ),
+
+  /* ============================================================== NIVEL 6 */
+  node(
+    "ritmo",
+    6,
+    "Compás de 3/4 · Vals",
+    "Pulso ternario de negras y blancas (80 BPM)",
+    "No toda música cuenta hasta cuatro: el vals y muchas baladas cuentan en grupos de 3 (1·2·3) con peso claro en el tiempo 1.",
+    16,
+    240,
+    [
+      step("sentir", "Siente el balanceo", "Cuenta 1–2–3 como un péndulo: fuerte en el 1, liviano en el 2 y el 3.", "1 fuerte · 2 y 3 suaves."),
+      step("escuchar", "Tres pulsos por compás", "Escucha el clic marcado solo cada tres tiempos.", "UM · pa · pa."),
+      step("comprender", "Negras y blancas en 3/4", "Una blanca ocupa dos pulsos y la negra cierra el compás.", "Pulso ternario limpio."),
+      step("reto", "4 compases de Vals", "Sostén el 3/4 sin volver a pensar en cuatro.", "Tu nuevo compás."),
+    ],
+    rhythm(
+      80,
+      "Compás 3/4 · 80 BPM",
+      [
+        { at: 0, hand: "left" },
+        { at: 1, hand: "right" },
+        { at: 2, hand: "right" },
+      ],
+      4,
+      3,
+    ),
+  ),
+  node(
+    "melodia",
+    6,
+    "Paso del pulgar · Do Mayor",
+    "Digitación real 1-2-3-1-2-3-4-5",
+    "Como tienes 5 dedos y la escala tiene 8 notas, el pulgar (1) pasa por debajo del dedo 3 para continuar sin cortes.",
+    18,
+    250,
+    [
+      step("sentir", "Mano derecha relajada", "Dedos numerados del pulgar (1) al meñique (5).", "1=Pulgar · 5=Meñique."),
+      step("escuchar", "Legato sin saltos", "La nota Mi (dedo 3) conecta suave con Fa (dedo 1).", "Cruce invisible."),
+      step("comprender", "La fórmula 1-2-3 · 1-2-3-4-5", "Do(1) Re(2) Mi(3) → pasa pulgar a Fa(1) Sol(2) La(3) Si(4) Do(5).", "Guía de dedos en pantalla."),
+      step("reto", "Escala fluida en modo atril", "Toca toda la escala respetando la digitación real.", "Base de todo pianista."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 1, 60, "Do Mayor · Digitación 1-2-3-1-2-3-4-5", {
+      scaleNotes: [60, 62, 64, 65, 67, 69, 71, 72],
+      fingering: [1, 2, 3, 1, 2, 3, 4, 5],
+    }),
+  ),
+  node(
+    "armonia",
+    6,
+    "Tríadas de Do Mayor",
+    "Los 6 acordes diatónicos (C·Dm·Em·F·G·Am)",
+    "Con solo teclas blancas nacen tres acordes mayores (I, IV, V) y tres menores (ii, iii, vi): la paleta completa de Do Mayor.",
+    18,
+    260,
+    [
+      step("sentir", "Familia de 6 acordes", "Cada nota de la escala sostiene un acorde con su propia personalidad.", "Mayores y menores vecinos."),
+      step("escuchar", "Mayores vs. menores", "C, F y G brillan; Dm, Em y Am dan profundidad emotiva.", "Contraste diatónico."),
+      step("comprender", "Salto de tecla por medio", "Desde cualquier nota de Do, salta una blanca sí y una no.", "Forma fija de la mano."),
+      step("reto", "Arma los 6 acordes", "Construye C, Dm, Em, F, G y Am seguidos.", "Mapa armónico completo."),
+    ],
+    harmony(
+      "build",
+      ["maj", "min"],
+      [0, 2, 4, 5, 7, 9],
+      6,
+      "C · Dm · Em · F · G · Am",
+      [
+        { roman: "I", rootPc: 0, quality: "maj" },
+        { roman: "ii", rootPc: 2, quality: "min" },
+        { roman: "iii", rootPc: 4, quality: "min" },
+        { roman: "IV", rootPc: 5, quality: "maj" },
+        { roman: "V", rootPc: 7, quality: "maj" },
+        { roman: "vi", rootPc: 9, quality: "min" },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 7 */
+  node(
+    "ritmo",
+    7,
+    "Bajo y acorde",
+    "Bajo en tiempo 1 + acorde en 2–3–4 (82 BPM)",
+    "El acompañamiento clásico de piano separa el peso del bajo en el tiempo 1 y los pulsos ligeros del acorde en 2, 3 y 4.",
+    18,
+    260,
+    [
+      step("sentir", "Gravedad en el 1", "La mano izquierda apoya el bajo profundo al inicio de cada compás.", "1 grave · 2-3-4 ligeros."),
+      step("escuchar", "Diálogo entre registros", "Oye el bombo grave en el 1 y la respuesta arriba en 2, 3 y 4.", "Acompañamiento real."),
+      step("comprender", "Patrón 1 + 2–3–4", "Base de baladas, boleros suaves y piano pop.", "Estabilidad de banda."),
+      step("reto", "4 compases de acompañamiento", "Marca cada tiempo sin acelerar las negras.", "Control izquierdo."),
+    ],
+    rhythm(82, "Bajo y acorde · 82 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 2, hand: "right" },
+      { at: 3, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    7,
+    "Lectura en Clave de Fa",
+    "Lee Do3 a Do4 para tu mano izquierda",
+    "La Clave de Fa ubica los dos puntos alrededor de la 4ª línea (Fa3) para leer con claridad las notas graves de la mano izquierda.",
+    20,
+    270,
+    [
+      step("sentir", "El territorio grave", "Todo lo que está debajo del Do central vive en Clave de Fa.", "Zona izquierda del piano."),
+      step("escuchar", "Dos puntos en Fa3", "La 4ª línea es Fa3; arriba suben Sol3, La3, Si3 y Do4.", "Referencia visual exacta."),
+      step("comprender", "Espacios C-E-G", "2º espacio es Do3, 3º Mi3, 4º Sol3 y arriba en línea adicional está Do4.", "Lee sin contar líneas."),
+      step("reto", "8 lecturas en Clave de Fa", "Identifica y toca cada nota de Do3 a Do4 (o en Modo Atril).", "Independencia izquierda."),
+    ],
+    melody("read", [], 8, 48, "Clave de Fa · Do3–Do4", {
+      clef: "bass",
+      readNotes: [48, 50, 52, 53, 55, 57, 59, 60],
+    }),
+  ),
+  node(
+    "armonia",
+    7,
+    "Relativa menor · La menor",
+    "Am → F → C → G con centro emocional menor",
+    "Do Mayor y La menor comparten exactamente las mismas teclas blancas, pero empezar y descansar en Am cambia por completo la historia.",
+    20,
+    280,
+    [
+      step("sentir", "El hermano menor de Do", "Mismas notas, distinto hogar: todo gravita hacia La menor.", "Centro tonal en Am."),
+      step("escuchar", "Color cinematográfico", "Am → F → C → G es una de las ruedas más usadas del pop moderno.", "vi · IV · I · V."),
+      step("comprender", "De Do a La", "Solo bajas 3 semitonos desde Do para encontrar su relativa menor.", "Relativa menor."),
+      step("reto", "Toca Am → F → C → G", "Construye los 4 acordes y escucha la progresión completa.", "Mood épico."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [9],
+      4,
+      "Am → F → C → G",
+      [
+        { roman: "i", rootPc: 9, quality: "min" },
+        { roman: "VI", rootPc: 5, quality: "maj" },
+        { roman: "III", rootPc: 0, quality: "maj" },
+        { roman: "VII", rootPc: 7, quality: "maj" },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 8 */
+  node(
+    "ritmo",
+    8,
+    "Backbeat pop y balada",
+    "Acento firme en tiempos 2 y 4 (86 BPM)",
+    "En la música popular moderna, el groove respira cuando marcas con firmeza los tiempos 2 y 4 sobre un pulso sólido en 1 y 3.",
+    18,
+    280,
+    [
+      step("sentir", "El chasquido en 2 y 4", "Donde aplaude el público en un concierto es el backbeat.", "1 · ¡2! · 3 · ¡4!"),
+      step("escuchar", "Caja clara en 2 y 4", "Distingue el bombo grave (1 y 3) de la caja firme (2 y 4).", "Groove profesional."),
+      step("comprender", "Sin apresurar el 2", "La trampa del backbeat es adelantarse después del 1.", "Espacio y peso."),
+      step("reto", "4 compases con backbeat", "Sostén 86 BPM clavando cada acento en su sitio.", "Pulso de banda."),
+    ],
+    rhythm(86, "Backbeat · 86 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 3, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    8,
+    "Escala de Sol Mayor",
+    "Siete notas con Fa# y digitación 1-2-3-1-2-3-4-5",
+    "Aplicando la fórmula T–T–S–T–T–T–S desde Sol, el séptimo grado necesita subir a Fa♯ (tecla negra) para sonar resuelto hacia Sol.",
+    20,
+    290,
+    [
+      step("sentir", "La nota sensible", "Sin Fa♯, la escala suena abierta; con Fa♯ pide llegar a Sol.", "Un solo sostenido: Fa#."),
+      step("escuchar", "Brillo de Sol Mayor", "Sol · La · Si · Do · Re · Mi · Fa♯ · Sol.", "Tonalidad luminosa."),
+      step("comprender", "Misma digitación", "Pulgar (1) en Sol, cruza debajo del 3 (Si) hacia Do (1) y usa dedo 4 en Fa♯.", "1-2-3 · 1-2-3-4-5."),
+      step("reto", "Escala completa de Sol", "Sube hasta Sol sin olvidar la tecla negra Fa♯.", "Tonalidad de G."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 1, 55, "Sol Mayor · Fa#", {
+      scaleNotes: [55, 57, 59, 60, 62, 64, 66, 67],
+      fingering: [1, 2, 3, 1, 2, 3, 4, 5],
+    }),
+  ),
+  node(
+    "armonia",
+    8,
+    "Círculo de Sol Mayor",
+    "G → D → Em → C (con Fa# real en D)",
+    "Miles de canciones están en Sol Mayor: al tocar Re Mayor (D), tu dedo medio pisa el Fa♯ de la tonalidad.",
+    20,
+    300,
+    [
+      step("sentir", "Nueva casa tonal", "Sol es ahora el I grado (reposo) y D el V (tensión hacia Sol).", "Tonalidad de G."),
+      step("escuchar", "El Fa# dentro de Re", "Re · Fa♯ · La le da el empuje mayor necesario para volver a G.", "No toques Fa natural."),
+      step("comprender", "La rueda en Sol", "G (I) → D (V) → Em (vi) → C (IV).", "Transposición real."),
+      step("reto", "Progresión G → D → Em → C", "Construye los cuatro acordes en pantalla o teclado real.", "Círculo de Sol."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [7],
+      4,
+      "G → D → Em → C",
+      [
+        { roman: "I", rootPc: 7, quality: "maj", midis: [55, 59, 62] },
+        { roman: "V", rootPc: 2, quality: "maj", midis: [62, 66, 69] },
+        { roman: "vi", rootPc: 4, quality: "min", midis: [64, 67, 71] },
+        { roman: "IV", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 9 */
+  node(
+    "ritmo",
+    9,
+    "Arpegio en corcheas",
+    "Patrón continuo 1–5–8 en corcheas (84 BPM)",
+    "Subdividir el compás en 8 corcheas parejas crea ese colchón fluido de piano balada donde los dedos fluyen sin golpes bruscos.",
+    20,
+    300,
+    [
+      step("sentir", "Flujo continuo", "Cada pulso se divide en dos pasos iguales: 1-y 2-y 3-y 4-y.", "8 golpes parejos."),
+      step("escuchar", "Oleaje de arpegio", "Los graves arrancan en 1 y 3 mientras el arpegio corre sin huecos.", "Subdivisión constante."),
+      step("comprender", "Mano suave y pareja", "Evita acentuar de más las corcheas débiles (los 'y').", "Control de dinámica."),
+      step("reto", "4 compases de corcheas", "Mantén los 8 golpes estables a 84 BPM.", "Fluidez de arpegio."),
+    ],
+    rhythm(84, "Arpegio en corcheas · 84 BPM", [
+      { at: 0, hand: "left" },
+      { at: 0.5, hand: "right" },
+      { at: 1, hand: "right" },
+      { at: 1.5, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 2.5, hand: "right" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    9,
+    "Escala de Fa Mayor",
+    "Digitación especial 1-2-3-4-1-2-3-4 con Sib",
+    "Porque Si♭ es tecla negra en el 4º grado, el pulgar NO pasa debajo del dedo 3 sino después del dedo 4 en Si♭: regla de oro del piano.",
+    22,
+    310,
+    [
+      step("sentir", "Un bemol obligatorio", "Fa Mayor cambia el Si natural por Si♭ para mantener el semitono 3→4.", "Fa · Sol · La · Sib."),
+      step("escuchar", "Color cálido de Fa", "Es la tonalidad favorita de muchas baladas y voces graves.", "1 solo bemol: Sib."),
+      step("comprender", "Paso después del 4", "Fa(1) Sol(2) La(3) Si♭(4) → pulgar pasa a Do(1) Re(2) Mi(3) Fa(4).", "Digitación 1-2-3-4-1-2-3-4."),
+      step("reto", "Toca Fa Mayor completa", "Sigue los números de dedo para evitar torcer la muñeca.", "Tonalidad de F."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 1, 53, "Fa Mayor · Digitación 1-2-3-4-1-2-3-4", {
+      scaleNotes: [53, 55, 57, 58, 60, 62, 64, 65],
+      fingering: [1, 2, 3, 4, 1, 2, 3, 4],
+    }),
+  ),
+  node(
+    "armonia",
+    9,
+    "Círculo de Fa Mayor",
+    "F → C → Dm → Bb usando Sib real",
+    "En Fa Mayor el cuarto grado es Si♭ Mayor (Bb): incluye la tecla negra Si♭ como raíz del acorde.",
+    22,
+    320,
+    [
+      step("sentir", "El acorde de Sib (Bb)", "Si♭ · Re · Fa suena ancho y cálido como IV grado de Fa.", "La primera negra como raíz."),
+      step("escuchar", "F → C → Dm → Bb", "La misma fórmula mágica I–V–vi–IV ahora en Fa.", "Cambia el registro."),
+      step("comprender", "Cuidado con el Bb", "Recuerda empezar Bb en la tecla negra justo antes de Si.", "Sib · Re · Fa."),
+      step("reto", "Progresión en Fa", "Construye F, C, Dm y Bb con precisión.", "Círculo de Fa."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [5],
+      4,
+      "F → C → Dm → Bb",
+      [
+        { roman: "I", rootPc: 5, quality: "maj", midis: [65, 69, 72] },
+        { roman: "V", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        { roman: "vi", rootPc: 2, quality: "min", midis: [62, 65, 69] },
+        { roman: "IV", rootPc: 10, quality: "maj", midis: [58, 62, 65] },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 10 */
+  node(
+    "ritmo",
+    10,
+    "Cambio limpio al tiempo 1",
+    "Anticipación rítmica sin frenar (88 BPM)",
+    "Un cambio de acorde real se prepara en la última corchea ('4 y') para caer en el tiempo 1 del nuevo compás sin perder una milésima de pulso.",
+    20,
+    320,
+    [
+      step("sentir", "No frenes en el cambio", "El error número 1 es pausar entre acorde y acorde; el 1 nunca espera.", "El tiempo 1 es sagrado."),
+      step("escuchar", "Empuje en el '4 y'", "Siente el último golpe ligero que impulsa al siguiente compás.", "Anticipación limpia."),
+      step("comprender", "Fluidez de escenario", "Prefiere soltar un instante antes que llegar tarde al tiempo 1.", "Precisión profesional."),
+      step("reto", "4 compases a 88 BPM", "Clava el empuje y cae exacto en cada tiempo 1.", "Pulso de Módulo 2."),
+    ],
+    rhythm(88, "Cambio al tiempo 1 · 88 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 2, hand: "right" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    10,
+    "Re Mayor y doble clave",
+    "Escala de D (Fa# + Do#) y lectura Sol + Fa",
+    "Re Mayor suma dos teclas negras (Fa♯ y Do♯) y un pianista completo ya alterna entre Clave de Sol y Clave de Fa sin detenerse.",
+    24,
+    340,
+    [
+      step("sentir", "Dos teclas negras", "Fa♯ (3ª mayor) y Do♯ (7ª sensible) dan a Re Mayor su brillo orquestal.", "Re · Mi · Fa# · Sol · La · Si · Do# · Re."),
+      step("escuchar", "Dos manos, dos claves", "Grave en Clave de Fa y agudo en Clave de Sol forman el gran pentagrama.", "Lectura completa."),
+      step("comprender", "Misma digitación clásica", "1-2-3-1-2-3-4-5 pasando el pulgar de Fa♯ (3) a Sol (1).", "Fa# y Do# activos."),
+      step("reto", "Escala de Re + doble clave", "Supera la escala de Re Mayor y alterna lecturas en Sol y Fa.", "Dominio melódico."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 1, 62, "Re Mayor + Lectura Sol/Fa", {
+      clef: "both",
+      scaleNotes: [62, 64, 66, 67, 69, 71, 73, 74],
+      fingering: [1, 2, 3, 1, 2, 3, 4, 5],
+      readNotes: [48, 64, 53, 67, 55, 71],
+    }),
+  ),
+  node(
+    "armonia",
+    10,
+    "Inversiones aplicadas",
+    "C → G (1ª inv) → Am → F (2ª inv) sin saltar",
+    "Conducir las voces (voice leading) significa mover los dedos solo 1 o 2 teclas al cambiar de acorde manteniendo notas comunes quietas.",
+    24,
+    360,
+    [
+      step("sentir", "Cero saltos bruscos", "Tu mano derecha apenas se desplaza mientras toda la armonía cambia.", "Economía de movimiento."),
+      step("escuchar", "Enlace aterciopelado", "Al quedar las voces conectadas, la progresión suena continua como un coro.", "Voice leading real."),
+      step("comprender", "Notas puente", "De C a G/B baja Mi→Re y Do→Si manteniendo Sol; luego Am y F2ª mantienen Do.", "Todo cerca de Do central."),
+      step("reto", "Enlaza los 4 acordes", "Toca las posiciones exactas de cada inversión sin saltar.", "Graduación Módulo 2."),
+    ],
+    harmony(
+      "inversion",
+      ["maj", "min"],
+      [0],
+      4,
+      "C → G (1ª inv) → Am → F (2ª inv)",
+      [
+        {
+          roman: "I",
+          rootPc: 0,
+          quality: "maj",
+          label: "C (Do Mayor · raíz)",
+          midis: [60, 64, 67],
+        },
+        {
+          roman: "V6",
+          rootPc: 7,
+          quality: "maj",
+          label: "G (1ª inv · Si–Re–Sol)",
+          midis: [59, 62, 67],
+        },
+        {
+          roman: "vi",
+          rootPc: 9,
+          quality: "min",
+          label: "Am (La menor · raíz)",
+          midis: [57, 60, 64],
+        },
+        {
+          roman: "IV64",
+          rootPc: 5,
+          quality: "maj",
+          label: "F (2ª inv · Do–Fa–La)",
+          midis: [60, 65, 69],
+        },
+      ],
+    ),
+  ),
 ];
 
 export const CURRICULUM_LEVEL_COUNT = CURRICULUM_TIERS.length;
@@ -666,6 +1138,16 @@ export const MODULE_EXAMS: ModuleExam[] = [
     subtitle: "Oído, lectura, armonía, pulso y prueba real en teclado",
     passThreshold: 80,
     xp: 400,
+    branch: "armonia",
+  },
+  {
+    id: "exam-mod-2",
+    moduleNumber: 2,
+    afterLevel: 10,
+    title: "Examen Módulo 2 · Teclado y Escalas",
+    subtitle: "Doble clave, tonalidades reales, pulso e instrumento en vivo",
+    passThreshold: 80,
+    xp: 550,
     branch: "armonia",
   },
 ];
@@ -776,8 +1258,10 @@ export function unlockedLevel(completedNodeIds: Set<string> | string[]) {
   let level = 1;
   for (let candidate = 2; candidate <= CURRICULUM_LEVEL_COUNT; candidate += 1) {
     const previous = nodesForLevel(candidate - 1);
-    if (previous.every((entry) => completed.has(entry.id))) level = candidate;
-    else break;
+    if (!previous.every((entry) => completed.has(entry.id))) break;
+    const requiredExam = moduleExamAfterLevel(candidate - 1);
+    if (requiredExam && !completed.has(requiredExam.id)) break;
+    level = candidate;
   }
   return level;
 }

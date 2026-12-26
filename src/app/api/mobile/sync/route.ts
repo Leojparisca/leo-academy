@@ -27,7 +27,7 @@ const curriculumSchema = z.object({
   type: z.literal("curriculum"), clientId: z.string().min(8).max(80),
   nodeId: z
     .string()
-    .regex(/^(cur-(ritmo|melodia|armonia)-[1-5]|exam-mod-\d{1,2})$/),
+    .regex(/^(cur-(ritmo|melodia|armonia)-\d{1,2}|exam-mod-\d{1,2})$/),
   stars: z.number().int().min(1).max(3), accuracy: z.number().int().min(0).max(100),
   updatedAt: z.string().min(8).max(40),
 }).strict();

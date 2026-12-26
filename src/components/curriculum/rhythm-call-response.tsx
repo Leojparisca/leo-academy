@@ -61,12 +61,13 @@ export function RhythmCallResponse({
   practiceRef.current = calibration.practiceMode;
 
   const [slowdown, setSlowdown] = useState(false);
+  const beatsPerBar = drill.beatsPerBar ?? 4;
   const effectiveBpm = slowdown ? Math.max(56, Math.round(drill.bpm * 0.85)) : drill.bpm;
   const spb = 60 / effectiveBpm;
 
   const barHits = useMemo(() => {
     const inside = drill.hits
-      .filter((hit) => hit.at >= 0 && hit.at < 4)
+      .filter((hit) => hit.at >= 0 && hit.at < beatsPerBar)
       .sort((a, b) => a.at - b.at);
     return inside.length
       ? inside
@@ -74,9 +75,9 @@ export function RhythmCallResponse({
           { at: 0, hand: "left" },
           { at: 1, hand: "right" },
           { at: 2, hand: "left" },
-          { at: 3, hand: "right" },
+          ...(beatsPerBar === 4 ? [{ at: 3, hand: "right" as const }] : []),
         ] as RhythmDrill["hits"]);
-  }, [drill.hits]);
+  }, [beatsPerBar, drill.hits]);
 
   // Deduplicate simultaneous hits (same `at`) for single-pad tapping while
   // keeping every voice in `barHits` for audio playback.
@@ -92,12 +93,12 @@ export function RhythmCallResponse({
 
   const minHitGapSeconds = useMemo(() => {
     if (uniqueHitTimes.length < 2) return spb;
-    let minGap = 4;
+    let minGap: number = beatsPerBar;
     for (let i = 1; i < uniqueHitTimes.length; i += 1) {
       minGap = Math.min(minGap, uniqueHitTimes[i] - uniqueHitTimes[i - 1]);
     }
     return Math.max(0.18, minGap * spb);
-  }, [uniqueHitTimes, spb]);
+  }, [beatsPerBar, uniqueHitTimes, spb]);
 
   const earlyWindow = Math.min(EARLY_WINDOW, minHitGapSeconds * 0.48);
   const lateWindow = Math.min(LATE_WINDOW, minHitGapSeconds * 0.68);
@@ -272,11 +273,11 @@ export function RhythmCallResponse({
     /** Milliseconds from "now" to an audio-clock position. */
     const at = (seconds: number) =>
       Math.max(0, (startAt + seconds - origin) * 1000);
-    const listenStart = startAt + 4 * spb;
-    const turnStart = listenStart + 4 * spb;
+    const listenStart = startAt + beatsPerBar * spb;
+    const turnStart = listenStart + beatsPerBar * spb;
 
     // Schedule all audio on the Web Audio clock.
-    for (let count = 0; count < 4; count += 1) {
+    for (let count = 0; count < beatsPerBar; count += 1) {
       audioRef.current.playPercussion("click", {
         when: startAt + count * spb,
         accent: count === 0,
@@ -303,6 +304,10 @@ export function RhythmCallResponse({
     }));
     qualityRef.current = 0;
 
+    const countPhaseSec = beatsPerBar * spb;
+    const listenPhaseSec = 2 * beatsPerBar * spb;
+    const barEndSec = 3 * beatsPerBar * spb;
+
     // Sync visual pulse lights directly to `audio.now() - startAt` via rAF.
     let lastPhase: Phase = "countin";
     let lastBeat = -1;
@@ -310,34 +315,34 @@ export function RhythmCallResponse({
     let playedBacking = false;
     const tickVisuals = () => {
       const elapsed = audioRef.current.now() - startAt;
-      if (elapsed >= 12 * spb + 0.36) {
+      if (elapsed >= barEndSec + 0.36) {
         canTapRef.current = false;
         rafRef.current = null;
         return;
       }
       // Unlock tap capture PLAY_PRE_ROLL seconds before beat 1 so anticipating
       // beat 1 (or React render lag) never drops the first hit.
-      canTapRef.current = elapsed >= 8 * spb - PLAY_PRE_ROLL;
+      canTapRef.current = elapsed >= listenPhaseSec - PLAY_PRE_ROLL;
       if (elapsed >= 0) {
         const nextPhase: Phase =
-          elapsed < 4 * spb
+          elapsed < countPhaseSec
             ? "countin"
-            : elapsed < 8 * spb
+            : elapsed < listenPhaseSec
               ? "listen"
               : "play";
         const phaseOffset =
           nextPhase === "countin"
             ? 0
             : nextPhase === "listen"
-              ? 4 * spb
-              : 8 * spb;
+              ? countPhaseSec
+              : listenPhaseSec;
         const nextBeat = Math.min(
-          3,
+          beatsPerBar - 1,
           Math.max(0, Math.floor((elapsed - phaseOffset) / spb)),
         );
 
         if (nextPhase === "listen") {
-          const listenBeat = (elapsed - 4 * spb) / spb;
+          const listenBeat = (elapsed - countPhaseSec) / spb;
           let currentHit = -1;
           for (let i = 0; i < uniqueHitTimes.length; i += 1) {
             if (listenBeat >= uniqueHitTimes[i] - 0.04) currentHit = i;
@@ -358,7 +363,7 @@ export function RhythmCallResponse({
           if (nextPhase !== "countin") setCountdown(null);
           if (nextPhase === "play" && index === BARS - 1 && !playedBacking) {
             playedBacking = true;
-            audioRef.current.playChord([60, 64, 67, 72], 4 * spb, 0.52);
+            audioRef.current.playChord([60, 64, 67, 72], beatsPerBar * spb, 0.52);
           }
         }
         if (nextBeat !== lastBeat) {
@@ -372,7 +377,7 @@ export function RhythmCallResponse({
     };
     rafRef.current = requestAnimationFrame(tickVisuals);
 
-    after(at(12 * spb + 0.42), () => finishBarRef.current(index));
+    after(at(barEndSec + 0.42), () => finishBarRef.current(index));
   };
 
   const tap = () => {
@@ -567,9 +572,9 @@ export function RhythmCallResponse({
         ))}
       </div>
 
-      {/* Clear 4-beat indicator 1 · 2 · 3 · 4 with rhythmic figure glyph */}
+      {/* Clear beat indicator (1..3 for 3/4 or 1..4 for 4/4) with rhythmic figure glyph */}
       <div className="flex items-center justify-center gap-4 pt-2 pb-1">
-        {[1, 2, 3, 4].map((num, index) => {
+        {Array.from({ length: beatsPerBar }, (_, i) => i + 1).map((num, index) => {
           const activeBeat = phase !== "idle" && beat === index;
           const hasOn = uniqueHitTimes.some((t) => Math.abs(t - index) < 0.08);
           const hasOff = uniqueHitTimes.some(

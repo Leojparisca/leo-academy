@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Sparkles, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LessonKeyboard } from "@/components/curriculum/lesson-keyboard";
+import { StandModeBar } from "@/components/curriculum/stand-mode-bar";
 import {
   CHORD_QUALITIES,
   starsForAccuracy,
@@ -12,6 +13,7 @@ import {
 } from "@/data/curriculum";
 import { formatMidi } from "@/lib/harmony";
 import { useAudioEngine } from "@/lib/use-audio-engine";
+import { useLiveKeyboardListener } from "@/lib/use-live-keyboard-listener";
 import { cn } from "@/lib/utils";
 
 const LETTER_BY_PC = [
@@ -35,6 +37,7 @@ type ChordTask = {
   roman?: string;
   hint: string;
   midis: number[];
+  rootPc: number;
   quality: ChordQuality;
   earOnly?: boolean;
 };
@@ -56,6 +59,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: `${formatMidi(60 + pc, "solfege", false)} ${CHORD_QUALITIES[q].label}`,
         hint: "Escucha el color emocional del acorde",
         midis: makeChordMidis(pc, q),
+        rootPc: pc,
         quality: q,
         earOnly: true,
       };
@@ -67,6 +71,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Do Mayor",
         hint: "3 teclas blancas: Do · Mi · Sol",
         midis: [60, 64, 67],
+        rootPc: 0,
         quality: "maj",
       },
       {
@@ -74,12 +79,13 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Do menor",
         hint: "Baja solo el Mi a Mi♭ (tecla negra)",
         midis: [60, 63, 67],
+        rootPc: 0,
         quality: "min",
       },
     ];
   }
 
-  if (drill.mode === "inversion") {
+  if (drill.mode === "inversion" && (!drill.progression || drill.progression.length === 0)) {
     // Level 4: Sus4 resolution + close-position inversions (zero hand jumping)
     return [
       {
@@ -87,6 +93,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Do Sus4",
         hint: "Cambia el Mi por Fa: siente cómo flota",
         midis: [60, 65, 67],
+        rootPc: 0,
         quality: "sus4",
       },
       {
@@ -94,6 +101,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Do Mayor (resolución)",
         hint: "Baja el Fa a Mi para descansar en Do",
         midis: [60, 64, 67],
+        rootPc: 0,
         quality: "maj",
       },
       {
@@ -101,6 +109,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Fa Mayor sin saltar",
         hint: "Mantén el Do quieto y toca Fa y La",
         midis: [60, 65, 69],
+        rootPc: 5,
         quality: "maj",
       },
       {
@@ -108,25 +117,30 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
         spanish: "Sol Mayor cercano",
         hint: "Solo bajas a Si y Re manteniendo Sol",
         midis: [59, 62, 67],
+        rootPc: 7,
         quality: "maj",
       },
     ];
   }
 
   if (drill.progression && drill.progression.length > 0) {
-    // Level 2 (build C-G-Am-F), Level 3 (progression C-G-Am-F), Level 5 (4-voice 7ths)
+    // Level 2..10 custom chord builders, progressions, 7ths & voice-led inversions
     return drill.progression.map((item) => {
       const qMeta = CHORD_QUALITIES[item.quality];
-      const midis = makeChordMidis(item.rootPc, item.quality);
+      const midis = item.midis ?? makeChordMidis(item.rootPc, item.quality);
       return {
         symbol: `${LETTER_BY_PC[item.rootPc]}${qMeta.short}`,
-        spanish: `${formatMidi(60 + item.rootPc, "solfege", false)} ${qMeta.label}`,
+        spanish:
+          item.label ??
+          `${formatMidi(60 + item.rootPc, "solfege", false)} ${qMeta.label}`,
         roman: item.roman,
         hint:
-          midis.length === 4
+          item.label ??
+          (midis.length === 4
             ? `Acorde de 4 voces (${qMeta.formula})`
-            : `Tríada (${qMeta.formula})`,
+            : `Tríada (${qMeta.formula})`),
         midis,
+        rootPc: item.rootPc,
         quality: item.quality,
       };
     });
@@ -143,6 +157,7 @@ function buildTasks(drill: HarmonyDrill): ChordTask[] {
       spanish: `${formatMidi(60 + pc, "solfege", false)} ${qMeta.label}`,
       hint: `Fórmula ${qMeta.formula}`,
       midis: makeChordMidis(pc, q),
+      rootPc: pc,
       quality: q,
     };
   });
@@ -168,6 +183,7 @@ export function HarmonyGuided({
   const [autoHint, setAutoHint] = useState(false);
   const [playingFinale, setPlayingFinale] = useState(false);
   const [finaleStep, setFinaleStep] = useState(-1);
+  const [standActive, setStandActive] = useState(false);
   const [feedback, setFeedback] = useState<{
     id: number;
     label: string;
@@ -177,6 +193,7 @@ export function HarmonyGuided({
   const mistakesRef = useRef(0);
   const missStreakRef = useRef(0);
   const doneRef = useRef(false);
+  const cooldownUntilRef = useRef(0);
   const timersRef = useRef<number[]>([]);
 
   const clearTimers = useCallback(() => {
@@ -211,6 +228,11 @@ export function HarmonyGuided({
   }, [clearTimers]);
 
   const current = tasks[Math.min(taskIdx, tasks.length - 1)];
+
+  const listener = useLiveKeyboardListener({
+    mode: "poly",
+    enabled: standActive && !current?.earOnly && !playingFinale,
+  });
 
   const playCurrentChord = useCallback(
     (task: ChordTask) => {
@@ -313,6 +335,30 @@ export function HarmonyGuided({
     }
   };
 
+  // Modo Atril: auto-confirm chord when played on physical USB-MIDI / mic keyboard.
+  useEffect(() => {
+    if (!standActive || doneRef.current || playingFinale || !current || current.earOnly) {
+      return;
+    }
+    const heard = listener.liveChord;
+    if (!heard || performance.now() < cooldownUntilRef.current) return;
+    if (heard.rootPc === current.rootPc && heard.quality === current.quality) {
+      cooldownUntilRef.current = performance.now() + 550;
+      listener.resetDetection();
+      setSelected(current.midis);
+      showFeedback(`¡${current.symbol} en tu teclado!`, "ok");
+      after(780, advance);
+    }
+  }, [
+    advance,
+    after,
+    current,
+    listener,
+    playingFinale,
+    showFeedback,
+    standActive,
+  ]);
+
   // Compute keyboard bounds dynamically so every chord (including 7ths & inversions) fits cleanly
   const { startMidi, endMidi } = useMemo(() => {
     if (!current) return { startMidi: 60, endMidi: 72 };
@@ -326,12 +372,15 @@ export function HarmonyGuided({
   const missingMidis = current
     ? current.midis.filter((m) => !selected.includes(m))
     : [];
-  // Show guide dots on first task of build/inversion or when autoHint activates
+      // Show guide dots on first task of build/inversion or when autoHint activates
   const showGuide =
     !current?.earOnly &&
     (autoHint ||
       (drill.mode === "color" && taskIdx >= 4) ||
       (drill.mode === "inversion" && selected.length === 0));
+
+  const heardChordLabel =
+    listener.liveChord?.chordSymbol ?? listener.candidateChord?.chordSymbol ?? null;
 
   return (
     <div className="space-y-4">
@@ -411,6 +460,25 @@ export function HarmonyGuided({
         /* Chord Builder (supports 3-voice triads, inversions, Sus4, and full 4-voice 7ths!) */
         current && (
           <div className="space-y-4">
+            {!playingFinale && (
+              <StandModeBar
+                active={standActive}
+                inputSource={listener.inputSource}
+                micStatus={listener.micStatus}
+                rmsLevel={listener.rmsLevel}
+                heardLabel={heardChordLabel}
+                error={listener.error}
+                onToggle={() => {
+                  if (standActive) {
+                    setStandActive(false);
+                    listener.stopMic();
+                  } else {
+                    setStandActive(true);
+                    void listener.startMic();
+                  }
+                }}
+              />
+            )}
             <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
               <div className="flex items-start justify-between gap-3">
                 <div>

@@ -17,6 +17,7 @@ export function LessonKeyboard({
   picked = [],
   wrongMidi = null,
   activeMidi = null,
+  fingerLabels,
   showLabels = true,
   onPress,
 }: {
@@ -26,6 +27,7 @@ export function LessonKeyboard({
   picked?: number[];
   wrongMidi?: number | null;
   activeMidi?: number | null;
+  fingerLabels?: Record<number, number>;
   showLabels?: boolean;
   onPress: (midi: number) => void;
 }) {
@@ -54,6 +56,7 @@ export function LessonKeyboard({
           const isGuide = highlighted.includes(midi) && !isPicked;
           const isActive = activeMidi === midi;
           const isWrong = wrongMidi === midi;
+          const finger = fingerLabels?.[midi];
 
           return (
             <motion.button
@@ -77,13 +80,28 @@ export function LessonKeyboard({
                       : "border-[#CBD5E1] bg-white text-[#5B6B82] active:bg-[#F1F5F9]",
               )}
             >
-              {(isGuide || isPicked) && (
+              {finger !== undefined ? (
                 <span
                   className={cn(
-                    "mb-1.5 h-2.5 w-2.5 rounded-full",
-                    isPicked ? "bg-[#10B981]" : "bg-[#2563EB]",
+                    "mb-1.5 grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold",
+                    isPicked
+                      ? "bg-[#10B981] text-white"
+                      : isGuide
+                        ? "bg-[#2563EB] text-white"
+                        : "bg-[#F1F5F9] text-[#0F172A]",
                   )}
-                />
+                >
+                  {finger}
+                </span>
+              ) : (
+                (isGuide || isPicked) && (
+                  <span
+                    className={cn(
+                      "mb-1.5 h-2.5 w-2.5 rounded-full",
+                      isPicked ? "bg-[#10B981]" : "bg-[#2563EB]",
+                    )}
+                  />
+                )
               )}
               {showLabels && (
                 <span className="text-[11px] font-bold leading-none">
@@ -101,6 +119,7 @@ export function LessonKeyboard({
         const isGuide = highlighted.includes(midi) && !isPicked;
         const isActive = activeMidi === midi;
         const isWrong = wrongMidi === midi;
+        const finger = fingerLabels?.[midi];
         const leftPct = (leftIndex + 1) * whiteWidthPct - whiteWidthPct * 0.34;
         const widthPct = whiteWidthPct * 0.68;
 
@@ -127,6 +146,11 @@ export function LessonKeyboard({
                     : "border-[#0F172A] bg-[#0F172A] text-white/75 active:bg-[#1E293B]",
             )}
           >
+            {finger !== undefined && (
+              <span className="mb-1 grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] font-bold text-[#0F172A]">
+                {finger}
+              </span>
+            )}
             {showLabels && (
               <span className="text-[9px] font-bold leading-none">
                 {formatMidi(midi, "solfege", false)}

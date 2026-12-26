@@ -4,6 +4,12 @@ import path from "node:path";
 import test from "node:test";
 import { createClient } from "@libsql/client";
 
+import {
+  CURRICULUM_NODES,
+  MODULE_EXAMS,
+  getCurriculumOrExamMeta,
+  unlockedLevel,
+} from "../src/data/curriculum.ts";
 import { nameMatchesStudent } from "../src/lib/student-match.ts";
 import {
   countRejections,
@@ -188,4 +194,16 @@ test("sync persistence schema enforces idempotency and 7-day rolling weeklyMinut
   assert.equal(Number(weeklyResult.rows[0].weekly), 4);
 
   client.close();
+});
+
+test("curriculum keeps L1-5 intact, adds L6-10 + exam-mod-2, and gates L6 on exam-mod-1", () => {
+  assert.equal(CURRICULUM_NODES.length, 30);
+  assert.equal(MODULE_EXAMS.length, 2);
+  assert.ok(getCurriculumOrExamMeta("exam-mod-1"));
+  assert.ok(getCurriculumOrExamMeta("exam-mod-2"));
+  assert.ok(getCurriculumOrExamMeta("cur-melodia-9"));
+
+  const l1to5 = CURRICULUM_NODES.filter((n) => n.level <= 5).map((n) => n.id);
+  assert.equal(unlockedLevel(l1to5), 5);
+  assert.equal(unlockedLevel([...l1to5, "exam-mod-1"]), 6);
 });

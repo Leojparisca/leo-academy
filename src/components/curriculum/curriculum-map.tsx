@@ -17,6 +17,7 @@ import { ModuleExamRunner } from "@/components/curriculum/module-exam";
 import { TeacherGuideSheet } from "@/components/teacher/teacher-guide-sheet";
 import {
   BRANCHES,
+  CURRICULUM_MODULES,
   CURRICULUM_TIERS,
   moduleExamAfterLevel,
   nodesForLevel,
@@ -84,6 +85,24 @@ export function CurriculumMap({
     setSelectedLevel(activeLevel);
   }, [activeLevel]);
 
+  const selectedModule = useMemo(
+    () =>
+      CURRICULUM_MODULES.find(
+        (m) => selectedLevel >= m.startLevel && selectedLevel <= m.endLevel,
+      ) ?? CURRICULUM_MODULES[0],
+    [selectedLevel],
+  );
+
+  const visibleTiers = useMemo(
+    () =>
+      CURRICULUM_TIERS.filter(
+        (tier) =>
+          tier.level >= selectedModule.startLevel &&
+          tier.level <= selectedModule.endLevel,
+      ),
+    [selectedModule],
+  );
+
   useEffect(() => {
     if (openNode || openExam || !triggerRef.current) return;
     triggerRef.current.focus({ preventScroll: true });
@@ -97,7 +116,7 @@ export function CurriculumMap({
   }, [guideNode]);
 
   const nodes = nodesForLevel(selectedLevel);
-  const lockedTier = selectedLevel > activeLevel;
+  const lockedTier = !teacherMode && selectedLevel > activeLevel;
   const levelExam = moduleExamAfterLevel(selectedLevel);
   const levelLessonsDone = nodes.every((entry) => completedIds.has(entry.id));
   const examDone = levelExam ? completedIds.has(levelExam.id) : false;
@@ -139,15 +158,62 @@ export function CurriculumMap({
           Mapa por nivel
         </h2>
 
-        {/* Compact horizontal Level 1-5 selector */}
+        {/* Module switcher (Módulo 1 · N1–N5 | Módulo 2 · N6–N10) */}
         <div
           role="tablist"
-          aria-label="Niveles del camino"
+          aria-label="Módulos del pensum"
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
+        >
+          {CURRICULUM_MODULES.map((mod) => {
+            const isSelected = mod.moduleNumber === selectedModule.moduleNumber;
+            const modLocked = !teacherMode && activeLevel < mod.startLevel;
+            return (
+              <button
+                key={mod.moduleNumber}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  const target =
+                    activeLevel >= mod.startLevel && activeLevel <= mod.endLevel
+                      ? activeLevel
+                      : mod.startLevel;
+                  setSelectedLevel(target);
+                }}
+                className={cn(
+                  "flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors",
+                  isSelected
+                    ? "bg-[#0B0F19] text-white"
+                    : "text-[#5B6B82] hover:bg-[#F5F7FC] hover:text-[#0F172A]",
+                  modLocked && !isSelected && "opacity-70",
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-[12px] font-bold">
+                  {modLocked && <Lock size={11} />}
+                  {mod.title}
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px]",
+                    isSelected ? "text-white/75" : "text-[#5B6B82]",
+                  )}
+                >
+                  {mod.subtitle}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Compact horizontal Level selector within the active module */}
+        <div
+          role="tablist"
+          aria-label="Niveles del módulo"
           className="scrollbar-none flex items-center gap-2 overflow-x-auto pb-1"
         >
-          {CURRICULUM_TIERS.map((tier) => {
+          {visibleTiers.map((tier) => {
             const selected = selectedLevel === tier.level;
-            const locked = tier.level > activeLevel;
+            const locked = !teacherMode && tier.level > activeLevel;
             return (
               <button
                 key={tier.level}
