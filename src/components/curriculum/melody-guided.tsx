@@ -103,6 +103,58 @@ const MOTIF_ROUNDS: number[][] = [
   [67, 69, 67, 64],
 ];
 
+type ProgressionEarRound = {
+  id: string;
+  label: string;
+  subtitle: string;
+  chords: number[][];
+};
+
+const PROGRESSION_EAR_BANK: ProgressionEarRound[] = [
+  {
+    id: "I-V-vi-IV",
+    label: "I – V – vi – IV",
+    subtitle: "C → G → Am → F (Luminosa pop)",
+    chords: [
+      [60, 64, 67],
+      [55, 59, 62],
+      [57, 60, 64],
+      [53, 57, 60],
+    ],
+  },
+  {
+    id: "ii-V-I",
+    label: "ii – V – I",
+    subtitle: "Dm7 → G7 → Cmaj7 (Cadencia jazz/soul)",
+    chords: [
+      [62, 65, 69, 72],
+      [55, 59, 62, 65],
+      [60, 64, 67, 71],
+    ],
+  },
+  {
+    id: "vi-IV-I-V",
+    label: "vi – IV – I – V",
+    subtitle: "Am → F → C → G (Relativa menor emotiva)",
+    chords: [
+      [57, 60, 64],
+      [53, 57, 60],
+      [60, 64, 67],
+      [55, 59, 62],
+    ],
+  },
+  {
+    id: "IV-iv-I",
+    label: "IV – iv – I",
+    subtitle: "F → Fm → C (Intercambio modal)",
+    chords: [
+      [65, 69, 72],
+      [65, 68, 72],
+      [60, 64, 67],
+    ],
+  },
+];
+
 type ScaleSpec = {
   title: string;
   subtitle: string;
@@ -233,9 +285,18 @@ export function MelodyGuided({
   }, [totalRounds]);
 
   const motifRounds = useMemo<number[][]>(() => {
+    const source = drill.motifs?.length ? drill.motifs : MOTIF_ROUNDS;
     return Array.from(
       { length: totalRounds },
-      (_, i) => MOTIF_ROUNDS[i % MOTIF_ROUNDS.length],
+      (_, i) => source[i % source.length],
+    );
+  }, [drill.motifs, totalRounds]);
+
+  const progressionEarRounds = useMemo<ProgressionEarRound[]>(() => {
+    const order = [0, 1, 3, 2, 1, 3];
+    return Array.from(
+      { length: totalRounds },
+      (_, i) => PROGRESSION_EAR_BANK[order[i % order.length]],
     );
   }, [totalRounds]);
 
@@ -338,7 +399,19 @@ export function MelodyGuided({
     [after],
   );
 
-  // Auto-play audio prompt on ear / degree / motif rounds
+  const playProgressionRound = useCallback(
+    (round: ProgressionEarRound) => {
+      audioRef.current.unlock();
+      round.chords.forEach((chord, idx) => {
+        after(idx * 680, () => {
+          audioRef.current.playChord(chord, 0.72, 0.78);
+        });
+      });
+    },
+    [after],
+  );
+
+  // Auto-play audio prompt on ear / degree / motif / progression_ear rounds
   useEffect(() => {
     if (drill.mode === "direction" || drill.mode === "interval") {
       const pair = earRounds[roundIdx];
@@ -358,6 +431,12 @@ export function MelodyGuided({
       const id = after(260, () => playMotifRound(notes));
       return () => window.clearTimeout(id);
     }
+    if (drill.mode === "progression_ear") {
+      const round = progressionEarRounds[roundIdx];
+      if (!round) return;
+      const id = after(260, () => playProgressionRound(round));
+      return () => window.clearTimeout(id);
+    }
   }, [
     after,
     degreeRounds,
@@ -367,6 +446,8 @@ export function MelodyGuided({
     playDegreeRound,
     playMotifRound,
     playPair,
+    playProgressionRound,
+    progressionEarRounds,
     roundIdx,
   ]);
 
@@ -1023,6 +1104,61 @@ export function MelodyGuided({
           />
         </div>
       )}
+
+      {/* MODE: PROGRESSION EAR RECOGNITION (Level 19) */}
+      {activeStepMode === "progression_ear" &&
+        progressionEarRounds[roundIdx] && (
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                Oído de progresiones
+              </p>
+              <h3 className="mt-1 font-display text-[20px] font-bold text-[#0F172A]">
+                ¿Qué secuencia armónica acaba de sonar?
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  playProgressionRound(progressionEarRounds[roundIdx])
+                }
+                className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EAF1FF] px-5 text-[13px] font-bold text-[#2563EB]"
+              >
+                <Volume2 size={15} />
+                Repetir progresión
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {PROGRESSION_EAR_BANK.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => {
+                    const current = progressionEarRounds[roundIdx];
+                    if (opt.id === current.id) {
+                      setLocked(true);
+                      showFeedback(`¡Exacto! ${opt.label}.`, "ok");
+                      after(850, advanceRound);
+                    } else {
+                      mistakesRef.current += 1;
+                      showFeedback("Escucha otra vez el movimiento del bajo.", "soft");
+                      playProgressionRound(current);
+                    }
+                  }}
+                  className="flex flex-col items-start rounded-2xl border-2 border-[#E2E8F0] bg-white px-4 py-3 text-left transition-transform active:scale-95 hover:border-[#2563EB]"
+                >
+                  <span className="font-display text-[17px] font-bold text-[#0F172A]">
+                    {opt.label}
+                  </span>
+                  <span className="text-[11px] font-medium text-[#5B6B82]">
+                    {opt.subtitle}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
       {/* Feedback Pill */}
       <AnimatePresence>

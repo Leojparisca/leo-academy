@@ -76,6 +76,13 @@ type EarQuestion =
       bpm: number;
       answer: string;
       options: Array<{ id: string; label: string }>;
+    }
+  | {
+      kind: "prog";
+      prompt: string;
+      chords: number[][];
+      answer: string;
+      options: Array<{ id: string; label: string }>;
     };
 
 type ChordSpec = {
@@ -510,7 +517,106 @@ const BLUEPRINT_MOD_3: ExamBlueprint = {
   ],
 };
 
+const BLUEPRINT_MOD_4: ExamBlueprint = {
+  earSummary: "ii–V–I vs IV–iv–I de oído, bemoles, blue note e intercambio modal (4 preguntas)",
+  harmonySummary: "Voicings de estudio sin ayudas: Dm7, G7, Cmaj7, C♯dim7, Fm, Bbmaj7 (3 acordes)",
+  rhythmSummary: "Pulso de escenario con síncopa y anticipación (2 compases)",
+  keyboardSummary: "Misión Final C → F → Fm → C en tu teclado real",
+  harmonyRange: [53, 72],
+  keyboardRange: [57, 72],
+  buildEar: () => {
+    const isTwoFiveOne = Math.random() < 0.5;
+    const progQ: EarQuestion = {
+      kind: "prog",
+      prompt: "Escucha la progresión de piano. ¿Cuál acaba de sonar?",
+      chords: isTwoFiveOne
+        ? [
+            [62, 65, 69, 72],
+            [55, 59, 62, 65],
+            [60, 64, 67, 71],
+          ]
+        : [
+            [65, 69, 72],
+            [65, 68, 72],
+            [60, 64, 67],
+          ],
+      answer: isTwoFiveOne ? "ii-V-I" : "IV-iv-I",
+      options: [
+        { id: "ii-V-I", label: "ii – V – I (Dm7 → G7 → Cmaj7)" },
+        { id: "IV-iv-I", label: "IV – iv – I (F → Fm → C)" },
+      ],
+    };
+
+    const ebKeyQ: EarQuestion = {
+      kind: "key-sig",
+      prompt: "¿Qué 3 bemoles tiene la tonalidad de Mi♭ Mayor (Eb)?",
+      playScale: [63, 65, 67, 68, 70, 72, 74, 75],
+      answer: "sib-mib-lab",
+      options: [
+        { id: "sib-mib-lab", label: "Si♭, Mi♭ y La♭" },
+        { id: "sib-mib", label: "Solo Si♭ y Mi♭" },
+        { id: "sib-mib-lab-reb", label: "Si♭, Mi♭, La♭ y Re♭" },
+        { id: "fa#-do#", label: "Fa♯ y Do♯" },
+      ],
+    };
+
+    const blueNoteQ: EarQuestion = {
+      kind: "key-sig",
+      prompt: "¿Cuál es la 'blue note' cromática de la Escala de Blues de Do?",
+      playScale: [60, 63, 65, 66, 67, 70, 72],
+      answer: "fa#",
+      options: [
+        { id: "fa#", label: "Fa♯ (♯4 / ♭5)" },
+        { id: "re#", label: "Re♯" },
+        { id: "si", label: "Si natural" },
+        { id: "do#", label: "Do♯" },
+      ],
+    };
+
+    const modalQ: EarQuestion = {
+      kind: "key-sig",
+      prompt: "En C → F → Fm → C, ¿qué recurso genera la transición nostálgica de F a Fm?",
+      playScale: [65, 68, 72],
+      answer: "intercambio",
+      options: [
+        { id: "intercambio", label: "Intercambio modal (iv prestado)" },
+        { id: "dominante", label: "Dominante secundario" },
+        { id: "slash", label: "Bajo invertido /5" },
+        { id: "pentatonica", label: "Escala pentatónica" },
+      ],
+    };
+
+    return shuffle([progQ, ebKeyQ, blueNoteQ, modalQ]);
+  },
+  buildHarmony: () =>
+    shuffle([
+      chordSpec(2, "m7", "Dm7 (Re–Fa–La–Do)"),
+      chordSpec(7, "dom7", "G7 (Sol–Si–Re–Fa)"),
+      chordSpec(0, "maj7", "Cmaj7 (Do–Mi–Sol–Si)"),
+      chordSpec(1, "dim7", "C♯dim7 (Do♯–Mi–Sol–Sib)"),
+      chordSpec(5, "min", "Fm (Fa–Lab–Do)"),
+      chordSpec(10, "maj7", "B♭maj7 (Sib–Re–Fa–La)"),
+    ]).slice(0, 3),
+  buildRhythm: () => ({
+    bpm: 92,
+    beatsPerBar: 4,
+    bars: [
+      [0, 1.5, 2, 3.5],
+      [0, 1, 2.5, 3.5],
+    ],
+    title: "Pulso de Escenario Pro (4/4)",
+    subtitle: "Groove sincopado con anticipación limpia en el '4 y'.",
+  }),
+  progression: [
+    chordSpec(0, "maj", "Do mayor"),
+    chordSpec(5, "maj", "Fa mayor"),
+    chordSpec(5, "min", "Fa menor (modal)"),
+    chordSpec(0, "maj", "Do mayor"),
+  ],
+};
+
 function blueprintFor(exam: ModuleExam): ExamBlueprint {
+  if (exam.moduleNumber === 4) return BLUEPRINT_MOD_4;
   if (exam.moduleNumber === 3) return BLUEPRINT_MOD_3;
   if (exam.moduleNumber === 2) return BLUEPRINT_MOD_2;
   return BLUEPRINT_MOD_1;
@@ -683,6 +789,13 @@ export function ModuleExamRunner({
         }, i * spb * 1000);
         timersRef.current.push(t);
       }
+    } else if (question.kind === "prog") {
+      question.chords.forEach((chord, idx) => {
+        const t = window.setTimeout(() => {
+          audioRef.current.playChord(chord, 0.72, 0.78);
+        }, idx * 680);
+        timersRef.current.push(t);
+      });
     }
   }, []);
 
@@ -1516,6 +1629,20 @@ export function ModuleExamRunner({
                 (mínimo {exam.passThreshold}%)
               </p>
             </div>
+
+            {savedResult.passed && exam.moduleNumber === 4 && (
+              <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-[#FFFBEB] via-[#FEF3C7]/70 to-white px-4 py-3 text-left">
+                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-amber-700">
+                  Certificación Completa · 20/20 Niveles
+                </p>
+                <p className="mt-0.5 font-display text-[17px] font-bold text-[#0F172A]">
+                  ¡Graduado Leo Academy!
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#5B6B82]">
+                  Completaste los 4 módulos del pensum de piano: ritmo, lectura, armonía moderna e interpretación en teclado real.
+                </p>
+              </div>
+            )}
 
             {savedResult.passed && (
               <div className="flex flex-col items-center gap-2">

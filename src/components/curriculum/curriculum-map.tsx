@@ -158,11 +158,11 @@ export function CurriculumMap({
           Mapa por nivel
         </h2>
 
-        {/* Module switcher (Módulo 1 · N1–N5 | Módulo 2 · N6–N10 | Módulo 3 · N11–N15) */}
+        {/* Module switcher (Módulo 1..4 grouped cleanly for mobile & desktop) */}
         <div
           role="tablist"
           aria-label="Módulos del pensum"
-          className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] sm:grid-cols-4"
         >
           {CURRICULUM_MODULES.map((mod) => {
             const isSelected = mod.moduleNumber === selectedModule.moduleNumber;

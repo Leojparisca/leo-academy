@@ -349,7 +349,15 @@ export function HarmonyGuided({
     }
     const heard = listener.liveChord;
     if (!heard || performance.now() < cooldownUntilRef.current) return;
-    if (heard.rootPc === current.rootPc && heard.quality === current.quality) {
+    const symmetricDimMatch =
+      current.quality === "dim7" &&
+      heard.quality === "dim7" &&
+      listener.inputSource === "mic" &&
+      (heard.rootPc - current.rootPc + 12) % 3 === 0;
+    const chordMatches =
+      (heard.rootPc === current.rootPc && heard.quality === current.quality) ||
+      symmetricDimMatch;
+    if (chordMatches) {
       // On USB-MIDI, require the exact slash bass note when specified; mic accepts base chord.
       if (
         listener.inputSource === "midi" &&

@@ -196,14 +196,16 @@ test("sync persistence schema enforces idempotency and 7-day rolling weeklyMinut
   client.close();
 });
 
-test("curriculum keeps L1-10 intact, adds L11-15 + exam-mod-3, and gates L6/L11 on exams", () => {
-  assert.equal(CURRICULUM_NODES.length, 45);
-  assert.equal(MODULE_EXAMS.length, 3);
+test("curriculum keeps L1-15 intact, adds L16-20 + exam-mod-4, and gates L6/L11/L16 on exams", () => {
+  assert.equal(CURRICULUM_NODES.length, 60);
+  assert.equal(MODULE_EXAMS.length, 4);
   assert.ok(getCurriculumOrExamMeta("exam-mod-1"));
   assert.ok(getCurriculumOrExamMeta("exam-mod-2"));
   assert.ok(getCurriculumOrExamMeta("exam-mod-3"));
+  assert.ok(getCurriculumOrExamMeta("exam-mod-4"));
   assert.ok(getCurriculumOrExamMeta("cur-melodia-9"));
   assert.ok(getCurriculumOrExamMeta("cur-armonia-15"));
+  assert.ok(getCurriculumOrExamMeta("cur-armonia-20"));
 
   const l1to5 = CURRICULUM_NODES.filter((n) => n.level <= 5).map((n) => n.id);
   assert.equal(unlockedLevel(l1to5), 5);
@@ -212,4 +214,11 @@ test("curriculum keeps L1-10 intact, adds L11-15 + exam-mod-3, and gates L6/L11 
   const l1to10 = CURRICULUM_NODES.filter((n) => n.level <= 10).map((n) => n.id);
   assert.equal(unlockedLevel([...l1to10, "exam-mod-1"]), 10);
   assert.equal(unlockedLevel([...l1to10, "exam-mod-1", "exam-mod-2"]), 11);
+
+  const l1to15 = CURRICULUM_NODES.filter((n) => n.level <= 15).map((n) => n.id);
+  assert.equal(unlockedLevel([...l1to15, "exam-mod-1", "exam-mod-2"]), 15);
+  assert.equal(
+    unlockedLevel([...l1to15, "exam-mod-1", "exam-mod-2", "exam-mod-3"]),
+    16,
+  );
 });

@@ -27,6 +27,7 @@ export type LiveChordDetection = {
 const SUPPORTED_QUALITIES: ChordQuality[] = [
   "maj",
   "min",
+  "dim7",
   "sus2",
   "sus4",
   "add9",
@@ -204,6 +205,7 @@ function detectChordChromagram(
   if (chromaNorm <= 1e-8) return null;
 
   let bestTemplate: ChordTemplate | null = null;
+  let secondTemplate: ChordTemplate | null = null;
   let bestScore = -1;
   let secondScore = -1;
 
@@ -225,8 +227,9 @@ function detectChordChromagram(
     }
 
     // Require distinct pitches so a single note's overtone doesn't mimic a triad,
-    // and require 4 distinct pitches for 4-note extensions like add9.
-    const requiredTones = tpl.quality === "add9" ? 4 : 3;
+    // and require 4 distinct pitches for 4-note extensions like add9 and dim7.
+    const requiredTones =
+      tpl.quality === "add9" || tpl.quality === "dim7" ? 4 : 3;
     if (activeTones < requiredTones) continue;
 
     const cosine = dot / (chromaNorm * tpl.norm);
@@ -235,15 +238,21 @@ function detectChordChromagram(
 
     if (score > bestScore) {
       secondScore = bestScore;
+      secondTemplate = bestTemplate;
       bestScore = score;
       bestTemplate = tpl;
     } else if (score > secondScore) {
       secondScore = score;
+      secondTemplate = tpl;
     }
   }
 
   if (!bestTemplate || bestScore < 0.64) return null;
-  if (secondScore > 0 && bestScore - secondScore < 0.025) return null;
+  const symmetricDimTie =
+    bestTemplate.quality === "dim7" && secondTemplate?.quality === "dim7";
+  if (!symmetricDimTie && secondScore > 0 && bestScore - secondScore < 0.025) {
+    return null;
+  }
 
   return {
     chordSymbol: bestTemplate.symbol,

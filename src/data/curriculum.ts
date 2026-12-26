@@ -14,6 +14,7 @@ export type ChordQuality =
   | "maj"
   | "min"
   | "dim"
+  | "dim7"
   | "sus2"
   | "sus4"
   | "add9"
@@ -35,7 +36,15 @@ export type RhythmDrill = {
 
 export type MelodyDrill = {
   kind: "melody";
-  mode: "direction" | "scale" | "interval" | "read" | "degree" | "nashville" | "motif";
+  mode:
+    | "direction"
+    | "scale"
+    | "interval"
+    | "read"
+    | "degree"
+    | "nashville"
+    | "motif"
+    | "progression_ear";
   intervals: number[];
   rounds: number;
   baseMidi: number;
@@ -49,6 +58,7 @@ export type MelodyDrill = {
     notes: number[];
     fingering?: number[];
   }>;
+  motifs?: number[][];
   readNotes?: number[];
 };
 
@@ -232,6 +242,36 @@ export const CURRICULUM_TIERS: CurriculumTier[] = [
     subtitle: "Cortes de banda, dictado melódico de oído y dominantes secundarios",
     minutes: 28,
   },
+  {
+    level: 16,
+    title: "Armonía Moderna",
+    subtitle: "Anticipación armónica, fraseo pentatónico y voicings abiertos",
+    minutes: 24,
+  },
+  {
+    level: 17,
+    title: "Tonalidades con Bemoles",
+    subtitle: "Groove Neo-Soul, escalas de Sib/Mib Mayor y ii–V–I con séptimas",
+    minutes: 26,
+  },
+  {
+    level: 18,
+    title: "Color, Blues y Paso",
+    subtitle: "Acompañamiento solista, escala de Blues y acordes dim7 de paso",
+    minutes: 26,
+  },
+  {
+    level: 19,
+    title: "Oído Avanzado e Intercambio",
+    subtitle: "Precisión de estudio, oído de progresiones e intercambio modal IVm",
+    minutes: 28,
+  },
+  {
+    level: 20,
+    title: "Proyecto Final · Escenario Pro",
+    subtitle: "Dominio de concierto, solo pregunta-respuesta y rearmonización pro",
+    minutes: 30,
+  },
 ];
 
 export type CurriculumModule = {
@@ -263,6 +303,13 @@ export const CURRICULUM_MODULES: CurriculumModule[] = [
     subtitle: "Niveles 11 al 15",
     startLevel: 11,
     endLevel: 15,
+  },
+  {
+    moduleNumber: 4,
+    title: "Módulo 4 · Nivel Pro",
+    subtitle: "Niveles 16 al 20",
+    startLevel: 16,
+    endLevel: 20,
   },
 ];
 
@@ -300,6 +347,14 @@ export const CHORD_QUALITIES: Record<
     emotion: "tenso",
     formula: "0 · 3 · 6",
     glyph: "⚡",
+  },
+  dim7: {
+    label: "Disminuido 7",
+    short: "dim7",
+    intervals: [0, 3, 6, 9],
+    emotion: "tenso",
+    formula: "0 · 3 · 6 · 9",
+    glyph: "❖",
   },
   sus4: {
     label: "Sus4",
@@ -1679,6 +1734,526 @@ export const CURRICULUM_NODES: CurriculumNode[] = [
       ],
     ),
   ),
+
+  /* ============================================================== NIVEL 16 */
+  node(
+    "ritmo",
+    16,
+    "Anticipación armónica",
+    "Groove moderno entrando en el '4 y' (88 BPM)",
+    "Adelantar el cambio medio pulso antes del tiempo 1 ('4 y') da empuje profesional a cualquier balada pop, gospel o neo-soul.",
+    24,
+    450,
+    [
+      step("sentir", "Cae antes del 1", "No esperes al tiempo 1 para mover la armonía: empuja desde el último 'y'.", "Empuje en el '4 y'."),
+      step("escuchar", "El suspenso del 4 y", "Siente el pulso 1 y 3 en izquierda y el adelanto nítido al cierre del compás.", "88 BPM elásticos."),
+      step("comprender", "Menos es más", "Deja aire en el 2 y el 4 para que esa anticipación destaque limpia.", "Groove de sesión."),
+      step("reto", "4 compases anticipados", "Clava cada entrada en el '4 y' sin correr el compás siguiente.", "Control pro."),
+    ],
+    rhythm(88, "Anticipación armónica · 88 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    16,
+    "Fraseo sobre Pentatónica",
+    "Dictado y respuesta de 4 notas en Do Pentatónica",
+    "Escuchar frases de cuatro notas dentro de Do Pentatónica (C–D–E–G–A) y devolverlas al vuelo entrena el oído melódico de improvisación.",
+    26,
+    460,
+    [
+      step("sentir", "Canta el motivo primero", "Retén las cuatro alturas como una mini melodía cantada.", "Do · Re · Mi · Sol · La."),
+      step("escuchar", "Saltos limpios de 3ª y 4ª", "La pentatónica evita semitonos: presta atención a los saltos entre Mi–Sol y La–Do.", "Fraseo moderno."),
+      step("comprender", "Modo Atril o tacto", "Activa Modo Atril para responder directo en tu teclado real.", "Oído en vivo."),
+      step("reto", "5 frases pentatónicas", "Reproduce cada motivo de 4 notas con precisión.", "Improvisación guiada."),
+    ],
+    melody("motif", [2, 3, 5, 7], 5, 60, "Fraseo Pentatónica Do", {
+      motifs: [
+        [60, 64, 67, 69],
+        [69, 67, 64, 62],
+        [64, 67, 69, 64],
+        [62, 64, 67, 60],
+        [67, 69, 67, 64],
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    16,
+    "Voicings abiertos",
+    "Cmaj7 → Fmaj7 → Am7 → Cadd9",
+    "Combinar séptimas mayores, menores y novenas añadidas transforma una vuelta sencilla en un arreglo cálido de estudio.",
+    26,
+    480,
+    [
+      step("sentir", "Respira la 7ª mayor", "Cmaj7 y Fmaj7 brillan dulces sin tensión dura.", "Color cálido."),
+      step("escuchar", "El abrazo de Am7 y Cadd9", "De Am7 hacia Cadd9 apenas mueves un dedo para cerrar con luz.", "Voicings de estudio."),
+      step("comprender", "Cuatro voces equilibradas", "Construye las cuatro teclas de cada acorde sin omitir la 7ª ni la 9ª.", "0·4·7·11 y 0·2·4·7."),
+      step("reto", "Toca los 4 voicings", "Completa la secuencia en pantalla o Modo Atril.", "Textura pro."),
+    ],
+    harmony(
+      "progression",
+      ["maj7", "m7", "add9"],
+      [0],
+      4,
+      "Cmaj7 → Fmaj7 → Am7 → Cadd9",
+      [
+        {
+          roman: "Imaj7",
+          rootPc: 0,
+          quality: "maj7",
+          label: "Cmaj7 (Do–Mi–Sol–Si)",
+          midis: [60, 64, 67, 71],
+        },
+        {
+          roman: "IVmaj7",
+          rootPc: 5,
+          quality: "maj7",
+          label: "Fmaj7 (Fa–La–Do–Mi)",
+          midis: [65, 69, 72, 76],
+        },
+        {
+          roman: "vim7",
+          rootPc: 9,
+          quality: "m7",
+          label: "Am7 (La–Do–Mi–Sol)",
+          midis: [57, 60, 64, 67],
+        },
+        {
+          roman: "Iadd9",
+          rootPc: 0,
+          quality: "add9",
+          label: "Cadd9 (Do–Re–Mi–Sol)",
+          midis: [60, 62, 64, 67],
+        },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 17 */
+  node(
+    "ritmo",
+    17,
+    "Groove R&B / Neo-Soul",
+    "Pulso relajado a 82 BPM con acentos sincopados suaves",
+    "El Neo-Soul respira ligeramente detrás del pulso con síncopas finas en semicorchea que le dan ese balanceo sedoso al teclado.",
+    26,
+    480,
+    [
+      step("sentir", "Relaja los hombros", "A 82 BPM hay mucho espacio entre tiempos; disfruta cada hueco.", "Pocket relajado."),
+      step("escuchar", "Doble chispa en el 2", "La derecha responde en '2 y' y '2 e' con suavidad.", "Sabor R&B."),
+      step("comprender", "Ancla grave en 1 y 4", "Los graves marcan tierra mientras arriba flotan los acentos.", "Groove de banda."),
+      step("reto", "4 compases Neo-Soul", "Sostén el balanceo sin precipitar las semicorcheas.", "Timing de estudio."),
+    ],
+    rhythm(82, "Groove Neo-Soul · 82 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1.5, hand: "right" },
+      { at: 2.25, hand: "right" },
+      { at: 3, hand: "left" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    17,
+    "Escalas de Sib y Mib Mayor",
+    "Bb (2-1-2-3-1-2-3-4) y Eb (3-1-2-3-4-1-2-3)",
+    "Empezando en tecla negra, jamás colocas el pulgar en la tecla negra de inicio: la digitación estándar arranca con dedo 2 en Sib y dedo 3 en Mib.",
+    28,
+    500,
+    [
+      step("sentir", "Pulgar en blancas, dedos largos en negras", "Esta regla de oro evita torcer la muñeca al empezar en bemoles.", "Cero giros forzados."),
+      step("escuchar", "Sib (2♭) y Mib (3♭)", "Sib Mayor usa Sib y Mib; Mib Mayor añade Lab.", "Sonoridad de vientos y soul."),
+      step("comprender", "Digitaciones estándar", "Bb: 2-1-2-3-1-2-3-4 · Eb: 3-1-2-3-4-1-2-3.", "Técnica clásica pro."),
+      step("reto", "Domina Bb y Eb", "Ejecuta ambas escalas en pantalla o en Modo Atril.", "Control de bemoles."),
+    ],
+    melody("scale", [2, 2, 1, 2, 2, 2, 1], 2, 58, "Escalas de Sib y Mib Mayor", {
+      scales: [
+        {
+          title: "Escala de Sib Mayor (2♭: Sib, Mib)",
+          subtitle: "Digitación estándar: 2-1-2-3-1-2-3-4",
+          notes: [58, 60, 62, 63, 65, 67, 69, 70],
+          fingering: [2, 1, 2, 3, 1, 2, 3, 4],
+        },
+        {
+          title: "Escala de Mib Mayor (3♭: Sib, Mib, Lab)",
+          subtitle: "Digitación estándar: 3-1-2-3-4-1-2-3",
+          notes: [63, 65, 67, 68, 70, 72, 74, 75],
+          fingering: [3, 1, 2, 3, 4, 1, 2, 3],
+        },
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    17,
+    "Progresión ii–V–I con séptimas",
+    "Dm7 → G7 → Cmaj7 y Cm7 → F7 → Bbmaj7 (4 voces)",
+    "La cadencia ii–V–I es la columna vertebral del jazz, gospel y neo-soul: tensión suave que cae exactamente a casa.",
+    28,
+    520,
+    [
+      step("sentir", "La caída más famosa", "ii menor 7 prepara, V7 pide resolver y Imaj7 descansa con brillo.", "ii7 → V7 → Imaj7."),
+      step("escuchar", "En Do y en Sib", "Primero la escuchas en teclas blancas (C) y luego la transportas un tono abajo (Bb).", "Mismo molde, distinto color."),
+      step("comprender", "Cuatro voces reales", "Cada acorde lleva su tónica, 3ª, 5ª y 7ª completas.", "Voces completas."),
+      step("reto", "Ambos ii–V–I seguidos", "Arma los 6 acordes de cuatro voces.", "Lenguaje armónico pro."),
+    ],
+    harmony(
+      "progression",
+      ["m7", "dom7", "maj7"],
+      [2, 0],
+      6,
+      "Dm7 → G7 → Cmaj7 y Cm7 → F7 → Bbmaj7",
+      [
+        {
+          roman: "ii7 (C)",
+          rootPc: 2,
+          quality: "m7",
+          label: "Dm7 (Re–Fa–La–Do)",
+          midis: [62, 65, 69, 72],
+        },
+        {
+          roman: "V7 (C)",
+          rootPc: 7,
+          quality: "dom7",
+          label: "G7 (Sol–Si–Re–Fa)",
+          midis: [55, 59, 62, 65],
+        },
+        {
+          roman: "Imaj7 (C)",
+          rootPc: 0,
+          quality: "maj7",
+          label: "Cmaj7 (Do–Mi–Sol–Si)",
+          midis: [60, 64, 67, 71],
+        },
+        {
+          roman: "ii7 (Bb)",
+          rootPc: 0,
+          quality: "m7",
+          label: "Cm7 (Do–Mib–Sol–Sib)",
+          midis: [60, 63, 67, 70],
+        },
+        {
+          roman: "V7 (Bb)",
+          rootPc: 5,
+          quality: "dom7",
+          label: "F7 (Fa–La–Do–Mib)",
+          midis: [65, 69, 72, 75],
+        },
+        {
+          roman: "Imaj7 (Bb)",
+          rootPc: 10,
+          quality: "maj7",
+          label: "Bbmaj7 (Sib–Re–Fa–La)",
+          midis: [58, 62, 65, 69],
+        },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 18 */
+  node(
+    "ritmo",
+    18,
+    "Acompañamiento solista",
+    "Patrón continuo articulado a 86 BPM",
+    "Cuando tocas piano solo sin bajista ni batería, alternar tierra firme y subdivisiones de corchea llena todo el espectro rítmico.",
+    26,
+    520,
+    [
+      step("sentir", "Tú eres la banda", "El tiempo 1 y 3 sostienen el bajo mientras las corcheas mantienen vivo el movimiento.", "Piano solista."),
+      step("escuchar", "Articulación pareja", "Cada corchea suena clara y ligada sin atropellarse.", "86 BPM fluidos."),
+      step("comprender", "Control de densidad", "Siete golpes repartidos para cubrir casi todo el compás sin tensión.", "Fluidez total."),
+      step("reto", "4 compases solistas", "Mantén el flujo continuo de principio a fin.", "Sostén solista."),
+    ],
+    rhythm(86, "Acompañamiento solista · 86 BPM", [
+      { at: 0, hand: "left" },
+      { at: 0.5, hand: "right" },
+      { at: 1, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 2.5, hand: "right" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    18,
+    "Escala de Blues",
+    "Blues de Do y Blues de La destacando la blue note",
+    "Sumar una sola nota de paso cromática (#4 / b5, la famosa blue note) a la pentatónica menor crea al instante el carácter del blues, rock y gospel.",
+    28,
+    540,
+    [
+      step("sentir", "El roce expresivo", "La blue note (Fa♯ en Do · Re♯ en La) nunca descansa sola: desliza hacia el grado vecino.", "Tensión con sabor."),
+      step("escuchar", "C–Eb–F–F♯–G–Bb–C", "Nota cómo el paso cromático Eb→F→F♯→G canta por sí solo.", "La escala más expresiva."),
+      step("comprender", "Dos tonos clave", "Practica Blues de Do y Blues de La con digitación fluida.", "1-2-3-4-1-2-3."),
+      step("reto", "Toca ambas escalas Blues", "Supéralas en pantalla o directo en Modo Atril.", "Solo blues real."),
+    ],
+    melody("scale", [3, 2, 1, 1, 3, 2], 2, 60, "Escala de Blues (Do y La)", {
+      scales: [
+        {
+          title: "Escala de Blues de Do",
+          subtitle: "Do · Mib · Fa · Fa♯ (blue note) · Sol · Sib · Do",
+          notes: [60, 63, 65, 66, 67, 70, 72],
+          fingering: [1, 2, 3, 4, 1, 2, 3],
+        },
+        {
+          title: "Escala de Blues de La",
+          subtitle: "La · Do · Re · Re♯ (blue note) · Mi · Sol · La",
+          notes: [57, 60, 62, 63, 64, 67, 69],
+          fingering: [1, 2, 3, 4, 1, 2, 3],
+        },
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    18,
+    "Acordes de paso disminuidos · dim7",
+    "C → C♯dim7 → Dm7 → G7 → C",
+    "El acorde disminuido séptima (0 · 3 · 6 · 9) actúa como puente cromático que conecta dos acordes vecinos con elegancia clásica y gospel.",
+    28,
+    560,
+    [
+      step("sentir", "Escalón cromático", "El bajo sube medio tono: Do → Do♯ → Re creando un magnetismo irresistible.", "C → C♯dim7 → Dm7."),
+      step("escuchar", "Tensión simétrica", "Cada nota del dim7 está a 3 semitonos de distancia: pura electricidad armónica.", "0 · 3 · 6 · 9."),
+      step("comprender", "C♯dim7 pide Dm7", "Do♯ · Mi · Sol · Sib resuelve hacia Re menor 7 casi por gravedad.", "Acorde de paso."),
+      step("reto", "Enlaza la línea cromática", "Toca los 5 acordes escuchando la resolución hacia C.", "Color gospel/jazz."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "dim7", "m7", "dom7"],
+      [0],
+      5,
+      "C → C♯dim7 → Dm7 → G7 → C",
+      [
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        {
+          roman: "♯Idim7",
+          rootPc: 1,
+          quality: "dim7",
+          label: "C♯dim7 (Do♯–Mi–Sol–Sib)",
+          midis: [61, 64, 67, 70],
+        },
+        {
+          roman: "ii7",
+          rootPc: 2,
+          quality: "m7",
+          label: "Dm7 (Re–Fa–La–Do)",
+          midis: [62, 65, 69, 72],
+        },
+        {
+          roman: "V7",
+          rootPc: 7,
+          quality: "dom7",
+          label: "G7 (Sol–Si–Re–Fa)",
+          midis: [55, 59, 62, 65],
+        },
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 19 */
+  node(
+    "ritmo",
+    19,
+    "Precisión de estudio",
+    "Síncopa exigente con silencios largos a 94 BPM",
+    "A 94 BPM con silencios largos entre golpes, tu reloj interno debe sostener cada subdivisión en silencio absoluto.",
+    26,
+    560,
+    [
+      step("sentir", "Subdivide en silencio", "Aunque el compás calle en el tiempo 2, tu cabeza sigue contando '1-e-y-a 2-e-y-a'.", "Reloj interno pro."),
+      step("escuchar", "El remate en '4 a'", "El último toque justo antes del 1 siguiente define la precisión profesional.", "94 BPM quirúrgicos."),
+      step("comprender", "Cero golpes extra", "Resiste la tentación de llenar el silencio.", "Disciplina de estudio."),
+      step("reto", "4 compases exactos", "Clava cada entrada tras los silencios.", "Precisión de grabación."),
+    ],
+    rhythm(94, "Precisión de estudio · 94 BPM", [
+      { at: 0, hand: "left" },
+      { at: 1.5, hand: "right" },
+      { at: 3, hand: "right" },
+      { at: 3.75, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    19,
+    "Oído de progresiones",
+    "Reconoce I–V–vi–IV, ii–V–I, vi–IV–I–V y IV–iv–I",
+    "Escuchar cuatro acordes seguidos e identificar al vuelo qué progresión es te permite sacar canciones completas sin partitura.",
+    28,
+    580,
+    [
+      step("sentir", "Escucha el bajo", "La línea del grave delata enseguida si la canción parte en I, en vi o en ii.", "Sigue el bajo."),
+      step("escuchar", "Cuatro huellas únicas", "ii–V–I cae en reposo; IV–iv–I tiene ese giro melancólico menor al final.", "Firma emocional."),
+      step("comprender", "Repite las veces que quieras", "Escucha la secuencia completa de piano antes de responder.", "Oído macro."),
+      step("reto", "6 progresiones de oído", "Identifica correctamente cada vuelta armónica.", "Oído de productor."),
+    ],
+    melody("progression_ear", [0, 2, 5, 9], 6, 60, "Oído de progresiones"),
+  ),
+  node(
+    "armonia",
+    19,
+    "Intercambio modal · IVm prestado",
+    "C → F → Fm → C y C → Am → Fm → C",
+    "Tomar prestado el cuarto grado menor (Fm en lugar de F) de la escala menor paralela produce ese giro nostálgico de cine y baladas inolvidables.",
+    28,
+    600,
+    [
+      step("sentir", "Sol y sombra en un semitono", "En F tocas La; al bajar solo esa nota a Lab nace Fm y cambia toda la luz.", "La → Lab."),
+      step("escuchar", "F → Fm → C", "Siente cómo Lab pide bajar medio tono hacia Sol dentro de C.", "Atracción cromática."),
+      step("comprender", "Intercambio modal", "Do Mayor pide prestado Fm de Do menor por pura expresividad.", "IV → iv → I."),
+      step("reto", "Dos vueltas con Fm", "Toca ambas progresiones y escucha el regreso emotivo a C.", "Recurso cinematográfico."),
+    ],
+    harmony(
+      "progression",
+      ["maj", "min"],
+      [0],
+      8,
+      "C → F → Fm → C y C → Am → Fm → C",
+      [
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        { roman: "IV", rootPc: 5, quality: "maj", midis: [65, 69, 72] },
+        {
+          roman: "iv (prestado)",
+          rootPc: 5,
+          quality: "min",
+          label: "Fm (Fa–Lab–Do)",
+          midis: [65, 68, 72],
+        },
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+        { roman: "vi", rootPc: 9, quality: "min", midis: [57, 60, 64] },
+        {
+          roman: "iv (prestado)",
+          rootPc: 5,
+          quality: "min",
+          label: "Fm (Fa–Lab–Do)",
+          midis: [65, 68, 72],
+        },
+        { roman: "I", rootPc: 0, quality: "maj", midis: [60, 64, 67] },
+      ],
+    ),
+  ),
+
+  /* ============================================================== NIVEL 20 */
+  node(
+    "ritmo",
+    20,
+    "Dominio de concierto",
+    "Groove final con corcheas, síncopas y cortes (96 BPM)",
+    "Tu prueba rítmica final reúne subdivisión continua, contratiempo en '1 y' y empuje limpio en banda a 96 BPM.",
+    28,
+    600,
+    [
+      step("sentir", "Energía de escenario", "Pulso firme y articulado desde el primer golpe.", "96 BPM de concierto."),
+      step("escuchar", "Groove completo", "Izquierda ancla 1 y 3; derecha dibuja corcheas y cortes nítidos.", "Batería interna."),
+      step("comprender", "Confianza física", "Muñeca suelta, dedos listos y respiración tranquila.", "Cero rigidez."),
+      step("reto", "4 compases de graduación", "Completa la última prueba rítmica del pensum.", "Maestro del pulso."),
+    ],
+    rhythm(96, "Dominio de concierto · 96 BPM", [
+      { at: 0, hand: "left" },
+      { at: 0.5, hand: "right" },
+      { at: 1.5, hand: "right" },
+      { at: 2, hand: "left" },
+      { at: 3, hand: "right" },
+      { at: 3.5, hand: "right" },
+    ]),
+  ),
+  node(
+    "melodia",
+    20,
+    "Pregunta y respuesta · Solo",
+    "Motivos encadenados Pentatónica + Blues en Do",
+    "Combinar frases de pregunta (que terminan en tensión sobre la blue note o 5ª) con respuestas que aterrizan en Do construye un solo musical real.",
+    30,
+    640,
+    [
+      step("sentir", "Diálogo musical", "Cada motivo plantea una pregunta melódica y el siguiente la contesta.", "Fraseo con intención."),
+      step("escuchar", "Blues y Pentatónica juntos", "Alterna la dulzura pentatónica con el mordisco de Mib y Fa♯.", "Vocabulario completo."),
+      step("comprender", "Modo Atril en vivo", "Ideal para responder directo en tu teclado real con la fluidez final.", "Nivel escenario pro."),
+      step("reto", "5 frases encadenadas", "Ejecuta cada motivo de pregunta y respuesta con limpieza.", "Graduación melódica."),
+    ],
+    melody("motif", [2, 3, 5, 6, 7], 5, 60, "Solo Pregunta y Respuesta", {
+      motifs: [
+        [60, 63, 65, 66],
+        [67, 65, 63, 60],
+        [60, 64, 67, 69],
+        [70, 67, 65, 63],
+        [66, 65, 63, 60],
+      ],
+    }),
+  ),
+  node(
+    "armonia",
+    20,
+    "Rearmonización Pro",
+    "Cmaj7 → G/B → Am7 → Fm → Cmaj7",
+    "El arreglo de cierre une cuatro técnicas maestras en cinco compases: séptimas cálidas, slash chord con bajo descendente e intercambio modal.",
+    30,
+    700,
+    [
+      step("sentir", "La línea del bajo", "Escucha el viaje grave: Do → Si → La → Fa → Do.", "Arquitectura completa."),
+      step("escuchar", "El giro de Fm hacia Cmaj7", "Fm añade el suspiro final antes de iluminarse en Cmaj7.", "Cierre inolvidable."),
+      step("comprender", "Todo lo aprendido junto", "Voicings de 4 voces, bajo invertido y acorde prestado en un solo arreglo.", "Arreglo profesional."),
+      step("reto", "Toca la rearmonización final", "Sella los 5 acordes del Nivel 20 para abrir el Examen Final.", "Graduación armónica."),
+    ],
+    harmony(
+      "progression",
+      ["maj7", "maj", "m7", "min"],
+      [0],
+      5,
+      "Cmaj7 → G/B → Am7 → Fm → Cmaj7",
+      [
+        {
+          roman: "Imaj7",
+          rootPc: 0,
+          quality: "maj7",
+          bassPc: 0,
+          label: "Cmaj7 (Do–Mi–Sol–Si)",
+          midis: [60, 64, 67, 71],
+        },
+        {
+          roman: "V/7",
+          rootPc: 7,
+          quality: "maj",
+          bassPc: 11,
+          label: "G/B (Bajo en Si)",
+          midis: [59, 62, 67],
+        },
+        {
+          roman: "vim7",
+          rootPc: 9,
+          quality: "m7",
+          bassPc: 9,
+          label: "Am7 (La–Do–Mi–Sol)",
+          midis: [57, 60, 64, 67],
+        },
+        {
+          roman: "iv",
+          rootPc: 5,
+          quality: "min",
+          bassPc: 5,
+          label: "Fm (Intercambio modal)",
+          midis: [53, 56, 60],
+        },
+        {
+          roman: "Imaj7",
+          rootPc: 0,
+          quality: "maj7",
+          bassPc: 0,
+          label: "Cmaj7 (Cierre de estudio)",
+          midis: [60, 64, 67, 71],
+        },
+      ],
+    ),
+  ),
 ];
 
 export const CURRICULUM_LEVEL_COUNT = CURRICULUM_TIERS.length;
@@ -1736,6 +2311,16 @@ export const MODULE_EXAMS: ModuleExam[] = [
     subtitle: "Compás 6/8, Nashville, slash chords y progresión en vivo",
     passThreshold: 80,
     xp: 700,
+    branch: "armonia",
+  },
+  {
+    id: "exam-mod-4",
+    moduleNumber: 4,
+    afterLevel: 20,
+    title: "Examen Final · Graduación Leo Academy",
+    subtitle: "Voicings pro, bemoles, blues, intercambio modal y prueba final",
+    passThreshold: 80,
+    xp: 1000,
     branch: "armonia",
   },
 ];
